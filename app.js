@@ -2,24 +2,58 @@
   'use strict';
 
   /* ==========================================================================
-     Constants & Defaults (APIキーはコード内に一切保持しない)
+     Constants, Situations & Defaults (APIキーはコード内に一切保持しない)
      ========================================================================== */
   const STORAGE_KEYS = {
     SETTINGS: 'oneesama_settings_v1',
     HISTORY: 'oneesama_history_v1',
   };
 
+  const SITUATIONS = {
+    salon: {
+      id: 'salon',
+      shortLabel: 'ティーサロン',
+      label: 'ティーサロン（洋館のお部屋）',
+      icon: '☕',
+      bgFile: './bg_salon.jpg',
+      themeColor: '#FFFBF4',
+      promptContext:
+        '現在の場所・シチュエーションは「洋館のティーサロン（温かな陽射しが差し込み、紅茶の良い香りが漂う上品なお部屋）」です。この空間の雰囲気をさりげなく会話に活かしてください。',
+    },
+    cafe: {
+      id: 'cafe',
+      shortLabel: 'テラスカフェ',
+      label: '午後のテラスカフェ',
+      icon: '🌿',
+      bgFile: './bg_cafe.jpg',
+      themeColor: '#EFF7FB',
+      promptContext:
+        '現在の場所・シチュエーションは「午後のテラスカフェ（爽やかなそよ風と柔らかな木漏れ日が心地よいオープンテラス）」です。この空間の雰囲気をさりげなく会話に活かしてください。',
+    },
+    night: {
+      id: 'night',
+      shortLabel: '夜の書斎',
+      label: '夜の書斎・暖炉',
+      icon: '🕯️',
+      bgFile: './bg_night.jpg',
+      themeColor: '#1B1926',
+      promptContext:
+        '現在の場所・シチュエーションは「夜の書斎・暖炉の前（パチパチと温かな暖炉の火が灯る静かで落ち着いた夜のお部屋）」です。この空間の雰囲気をさりげなく会話に活かしてください。',
+    },
+  };
+
   const DEFAULT_SETTINGS = {
     apiKey: '',
     voiceId: 'voice_zft2wce1b7en',
-    textModel: 'gemini-3.8-flash',
+    textModel: 'gemini-3.5-flash-lite',
     ttsModel: 'gemini-3.8-flash-tts',
     voiceEnabled: true,
+    situation: 'salon',
   };
 
   const VALID_EMOTIONS = ['normal', 'happy', 'shy', 'surprised'];
 
-  const SYSTEM_PROMPT =
+  const BASE_SYSTEM_PROMPT =
     'あなたはユーザーを『お嬢様』と呼び、優雅で優しく、ときに可愛らしく甘やかしてくれるケモ耳のお姉様です。上品なお嬢様口調（〜ですわ、〜ますのよ、ふふっ等）で、2〜4文程度のテンポよく聞き心地のよい長さで返答してください。\n' +
     '返答の冒頭には必ず、そのセリフの感情に最も合う感情タグを [normal], [happy], [shy], [surprised] の中から1つだけ付けてください（例: [happy] ふふっ、お嬢様、素敵ですわね。）。感情タグは冒頭の1つだけとし、セリフの途中や末尾には付けないでください。';
 
@@ -36,6 +70,12 @@
      DOM Elements
      ========================================================================== */
   const el = {
+    themeColorMeta: document.getElementById('theme-color-meta'),
+    appShell: document.getElementById('app-shell'),
+    salonBgImage: document.getElementById('salon-bg-image'),
+
+    situationBtn: document.getElementById('situation-btn'),
+    situationPillIcon: document.getElementById('situation-pill-icon'),
     statusPill: document.getElementById('status-pill'),
     voiceToggleBtn: document.getElementById('voice-toggle-btn'),
     voiceToggleLabel: document.getElementById('voice-toggle-label'),
@@ -65,6 +105,10 @@
     historyCount: document.getElementById('history-count'),
     messageInput: document.getElementById('message-input'),
     sendBtn: document.getElementById('send-btn'),
+
+    situationModal: document.getElementById('situation-modal'),
+    situationCloseBtn: document.getElementById('situation-close-btn'),
+    situationCards: Array.from(document.querySelectorAll('.situation-card')),
 
     settingsModal: document.getElementById('settings-modal'),
     settingsCloseBtn: document.getElementById('settings-close-btn'),
@@ -96,8 +140,11 @@
     isGeneratingText: false,
     isGeneratingAudio: false,
     isSpeaking: false,
+    activeSpeechMessageId: null,
+    activeSpeechSessionId: 0,
     latestAssistantMessageId: null,
-    audioCache: new Map(), // messageId -> { bytes: Uint8Array, mimeType: string }
+    audioCache: new Map(), // messageId -> Array<{ bytes: Uint8Array, mimeType: string } | null>
+    bgProbeCache: new Map(), // bgFile -> Promise<boolean>
     pendingClearConfirm: false,
     clearConfirmTimer: null,
     toastTimer: null,
@@ -112,6 +159,10 @@
       const raw = localStorage.getItem(STORAGE_KEYS.SETTINGS);
       if (!raw) return { ...DEFAULT_SETTINGS };
       const parsed = JSON.parse(raw);
+      const situationId =
+        typeof parsed.situation === 'string' && SITUATIONS[parsed.situation]
+          ? parsed.situation
+          : DEFAULT_SETTINGS.situation;
       return {
         apiKey: typeof parsed.apiKey === 'string' ? parsed.apiKey : '',
         voiceId:
@@ -130,6 +181,7 @@
           typeof parsed.voiceEnabled === 'boolean'
             ? parsed.voiceEnabled
             : DEFAULT_SETTINGS.voiceEnabled,
+        situation: situationId,
       };
     } catch {
       return { ...DEFAULT_SETTINGS };
@@ -186,14 +238,75 @@
     return `msg_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
   }
 
+  function getCurrentSituation() {
+    return SITUATIONS[state.settings.situation] || SITUATIONS.salon;
+  }
+
+  function buildSystemPrompt() {
+    const scene = getCurrentSituation();
+    return `${BASE_SYSTEM_PROMPT}\n${scene.promptContext}`;
+  }
+
   /* ==========================================================================
-     Emotion Tag Parsing (画面表示・TTSにはタグを一切含めない)
+     Situation Background Manager (自動画像検出 + 上品CSSグラデーション)
+     ========================================================================== */
+  function probeImageExists(url) {
+    if (state.bgProbeCache.has(url)) {
+      return state.bgProbeCache.get(url);
+    }
+    const promise = new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => resolve(img.naturalWidth > 0);
+      img.onerror = () => resolve(false);
+      img.src = url;
+    });
+    state.bgProbeCache.set(url, promise);
+    return promise;
+  }
+
+  async function applySituationTheme(situationId, { announce = false } = {}) {
+    const scene = SITUATIONS[situationId] || SITUATIONS.salon;
+
+    document.body.dataset.situation = scene.id;
+    el.appShell.dataset.situation = scene.id;
+    if (el.themeColorMeta) {
+      el.themeColorMeta.setAttribute('content', scene.themeColor);
+    }
+
+    el.situationPillIcon.textContent = scene.icon;
+    el.situationCards.forEach((card) => {
+      const isSelected = card.dataset.situationOption === scene.id;
+      card.classList.toggle('is-selected', isSelected);
+      card.setAttribute('aria-pressed', String(isSelected));
+    });
+
+    updateVisualStatus();
+
+    // 対応する背景画像（bg_salon.jpg 等）が存在する場合は自動でフェード表示
+    el.salonBgImage.classList.remove('is-loaded');
+    const exists = await probeImageExists(scene.bgFile);
+    if (getCurrentSituation().id === scene.id) {
+      if (exists) {
+        el.salonBgImage.style.backgroundImage = `url("${scene.bgFile}")`;
+        el.salonBgImage.classList.add('is-loaded');
+      } else {
+        el.salonBgImage.style.backgroundImage = '';
+        el.salonBgImage.classList.remove('is-loaded');
+      }
+    }
+
+    if (announce) {
+      showToast(`場所を「${scene.label}」に変更しました`);
+    }
+  }
+
+  /* ==========================================================================
+     Emotion Tag Parsing & Sentence Splitting for Streaming TTS Queue
      ========================================================================== */
   function parseEmotionAndText(rawText) {
     const source = typeof rawText === 'string' ? rawText.trim() : '';
     let emotion = 'normal';
 
-    // 先頭の [normal] / [happy] / [shy] / [surprised]（全角括弧含む）を抽出
     const leadingTagRegex = /^\s*[\[\［]\s*(normal|happy|shy|surprised)\s*[\]\］]\s*/i;
     const match = source.match(leadingTagRegex);
     let cleaned = source;
@@ -206,7 +319,6 @@
       cleaned = source.slice(match[0].length);
     }
 
-    // 万が一セリフ途中や末尾に混入した感情タグも安全に除去
     cleaned = cleaned
       .replace(/[\[\［]\s*(?:normal|happy|shy|surprised)\s*[\]\］]\s*/gi, '')
       .trim();
@@ -217,8 +329,58 @@
     };
   }
 
+  /**
+   * 返答テキストを自然な文単位（。！？等）に分割し、
+   * 1文目のTTS生成を最速化しつつ短い相槌だけは次文にまとめて自然な発話にする
+   */
+  function splitIntoSentences(text) {
+    const normalized = (text || '').replace(/\r\n/g, '\n').trim();
+    if (!normalized) return [];
+
+    // 句点・感嘆符・疑問符（後続の閉じ括弧含む）および改行で分割
+    const rawParts = [];
+    const lines = normalized.split(/\n+/).map((line) => line.trim()).filter(Boolean);
+
+    const sentenceRegex = /[^。！？!?]+(?:[。！？!?]+[」』）)”"’'…]*)?/g;
+    lines.forEach((line) => {
+      const matches = line.match(sentenceRegex);
+      if (matches) {
+        matches.forEach((m) => {
+          const trimmed = m.trim();
+          if (trimmed) rawParts.push(trimmed);
+        });
+      } else {
+        rawParts.push(line);
+      }
+    });
+
+    if (rawParts.length <= 1) {
+      return rawParts;
+    }
+
+    // 「ふふっ。」など極端に短い断片（6文字以下）は次の文（末尾なら前の文）へ結合して不自然な途切れを防止
+    const merged = [];
+    for (let i = 0; i < rawParts.length; i += 1) {
+      const part = rawParts[i];
+      if (part.length <= 6 && i < rawParts.length - 1) {
+        rawParts[i + 1] = `${part}${rawParts[i + 1]}`;
+      } else if (part.length <= 6 && merged.length > 0) {
+        merged[merged.length - 1] = `${merged[merged.length - 1]}${part}`;
+      } else {
+        merged.push(part);
+      }
+    }
+
+    // 万が一非常に多い文に割れた場合は最大6チャンクに収める
+    if (merged.length > 6) {
+      return [...merged.slice(0, 5), merged.slice(5).join('')];
+    }
+
+    return merged;
+  }
+
   /* ==========================================================================
-     iOS Safari Friendly Audio Engine (Web Audio API + AnalyserNode + Fallback)
+     iOS Safari Friendly Audio Engine (Segment Playback + AnalyserNode)
      ========================================================================== */
   const audioEngine = (() => {
     let audioCtx = null;
@@ -226,8 +388,7 @@
     let activeAnalyser = null;
     let analyserData = null;
     let activeObjectUrl = null;
-    let onStateChange = null;
-    let activeMessageId = null;
+    let activeResolve = null;
     let usingWebAudio = false;
 
     function getOrCreateContext() {
@@ -258,11 +419,11 @@
         source.connect(ctx.destination);
         source.start(0);
       } catch {
-        // 端末環境によっては無音再生が不要または失敗するが、再生時にフォールバックする
+        // 端末環境によっては無音再生が不要または失敗する
       }
     }
 
-    function stop() {
+    function cleanupCurrentNodes() {
       if (activeSource) {
         try {
           activeSource.onended = null;
@@ -286,12 +447,16 @@
 
       usingWebAudio = false;
 
-      if (el.fallbackAudio && !el.fallbackAudio.paused) {
-        try {
-          el.fallbackAudio.pause();
-          el.fallbackAudio.currentTime = 0;
-        } catch {
-          // ignore
+      if (el.fallbackAudio) {
+        el.fallbackAudio.onended = null;
+        el.fallbackAudio.onerror = null;
+        if (!el.fallbackAudio.paused) {
+          try {
+            el.fallbackAudio.pause();
+            el.fallbackAudio.currentTime = 0;
+          } catch {
+            // ignore
+          }
         }
       }
 
@@ -299,25 +464,19 @@
         URL.revokeObjectURL(activeObjectUrl);
         activeObjectUrl = null;
       }
+    }
 
-      const wasPlaying = activeMessageId !== null;
-      activeMessageId = null;
-      if (wasPlaying && onStateChange) {
-        onStateChange({ playing: false, messageId: null });
+    function stopCurrent() {
+      cleanupCurrentNodes();
+      if (activeResolve) {
+        const resolve = activeResolve;
+        activeResolve = null;
+        resolve({ played: false, stopped: true, blocked: false });
       }
-    }
-
-    function setListener(fn) {
-      onStateChange = fn;
-    }
-
-    function getActiveMessageId() {
-      return activeMessageId;
     }
 
     /**
      * Web Audio API再生中のリアルタイム音圧（0.0〜1.0）を取得（自然な口パク用）
-     * HTMLAudioElementフォールバック時は null を返す
      */
     function getRealtimeVolume() {
       if (!usingWebAudio || !activeAnalyser || !analyserData) {
@@ -332,13 +491,16 @@
       return Math.sqrt(sumSquares / analyserData.length);
     }
 
-    async function play(bytes, mimeType, messageId) {
-      stop();
+    /**
+     * 1セグメント分の音声を再生し、再生終了（または停止・ブロック）まで待機する
+     */
+    async function playSegment(bytes, mimeType, { onStart } = {}) {
+      stopCurrent();
 
       const playable = ensurePlayableAudioBytes(bytes, mimeType);
       const ctx = getOrCreateContext();
 
-      // 1. Web Audio API（送信タップでアンロック済みならiOS Safariでも非同期fetch後に自動再生可能）
+      // 1. Web Audio API（送信タップでアンロック済みならiOS Safariでも非同期fetch後に連続再生可能）
       if (ctx) {
         try {
           if (ctx.state === 'suspended') {
@@ -351,36 +513,43 @@
               playable.bytes.byteOffset + playable.bytes.byteLength
             );
             const audioBuffer = await decodeAudioBufferCompat(ctx, copy);
-            const source = ctx.createBufferSource();
-            source.buffer = audioBuffer;
 
-            const analyser = ctx.createAnalyser();
-            analyser.fftSize = 256;
-            analyser.smoothingTimeConstant = 0.35;
+            return await new Promise((resolve) => {
+              const source = ctx.createBufferSource();
+              source.buffer = audioBuffer;
 
-            source.connect(analyser);
-            analyser.connect(ctx.destination);
+              const analyser = ctx.createAnalyser();
+              analyser.fftSize = 256;
+              analyser.smoothingTimeConstant = 0.35;
 
-            activeSource = source;
-            activeAnalyser = analyser;
-            analyserData = new Uint8Array(analyser.fftSize);
-            usingWebAudio = true;
-            activeMessageId = messageId;
+              source.connect(analyser);
+              analyser.connect(ctx.destination);
 
-            if (onStateChange) {
-              onStateChange({ playing: true, messageId });
-            }
+              activeSource = source;
+              activeAnalyser = analyser;
+              analyserData = new Uint8Array(analyser.fftSize);
+              usingWebAudio = true;
+              activeResolve = resolve;
 
-            source.onended = () => {
-              if (activeSource === source) {
-                stop();
+              source.onended = () => {
+                if (activeSource === source) {
+                  cleanupCurrentNodes();
+                  const done = activeResolve;
+                  activeResolve = null;
+                  if (done) {
+                    done({ played: true, stopped: false, blocked: false });
+                  }
+                }
+              };
+
+              if (typeof onStart === 'function') {
+                onStart();
               }
-            };
-
-            source.start(0);
-            return { played: true, blocked: false };
+              source.start(0);
+            });
           }
         } catch {
+          cleanupCurrentNodes();
           // Web Audioでデコード・再生できない場合はHTMLAudioElementへフォールバック
         }
       }
@@ -392,38 +561,66 @@
         el.fallbackAudio.src = activeObjectUrl;
         el.fallbackAudio.load();
 
-        el.fallbackAudio.onended = () => {
-          stop();
-        };
-        el.fallbackAudio.onerror = () => {
-          stop();
-        };
+        return await new Promise((resolve) => {
+          activeResolve = resolve;
 
-        await el.fallbackAudio.play();
-        usingWebAudio = false;
-        activeMessageId = messageId;
-        if (onStateChange) {
-          onStateChange({ playing: true, messageId });
-        }
-        return { played: true, blocked: false };
+          el.fallbackAudio.onended = () => {
+            cleanupCurrentNodes();
+            const done = activeResolve;
+            activeResolve = null;
+            if (done) {
+              done({ played: true, stopped: false, blocked: false });
+            }
+          };
+
+          el.fallbackAudio.onerror = () => {
+            cleanupCurrentNodes();
+            const done = activeResolve;
+            activeResolve = null;
+            if (done) {
+              done({
+                played: false,
+                stopped: false,
+                blocked: false,
+                error: new Error('Audio element error'),
+              });
+            }
+          };
+
+          el.fallbackAudio
+            .play()
+            .then(() => {
+              usingWebAudio = false;
+              if (typeof onStart === 'function') {
+                onStart();
+              }
+            })
+            .catch((err) => {
+              const isAutoplayBlock =
+                err && (err.name === 'NotAllowedError' || /not allowed|user gesture/i.test(err.message || ''));
+              cleanupCurrentNodes();
+              const done = activeResolve;
+              activeResolve = null;
+              if (done) {
+                done({
+                  played: false,
+                  stopped: false,
+                  blocked: Boolean(isAutoplayBlock),
+                  error: err,
+                });
+              }
+            });
+        });
       } catch (err) {
-        const isAutoplayBlock =
-          err && (err.name === 'NotAllowedError' || /not allowed|user gesture/i.test(err.message || ''));
-        stop();
-        return {
-          played: false,
-          blocked: Boolean(isAutoplayBlock),
-          error: err,
-        };
+        cleanupCurrentNodes();
+        return { played: false, stopped: false, blocked: false, error: err };
       }
     }
 
     return {
       unlock,
-      play,
-      stop,
-      setListener,
-      getActiveMessageId,
+      playSegment,
+      stopCurrent,
       getRealtimeVolume,
     };
   })();
@@ -486,9 +683,6 @@
       preloadAll();
     }
 
-    /**
-     * 切り替え時のチラつきを防ぐため、起動時に全立ち絵をプリロード＆デコード
-     */
     function preloadAll() {
       layerMap.forEach((img, key) => {
         if (typeof img.decode === 'function') {
@@ -499,9 +693,7 @@
                 available.add(key);
               }
             })
-            .catch(() => {
-              // onerror側でPNGフォールバックを処理
-            });
+            .catch(() => {});
         }
       });
     }
@@ -531,11 +723,6 @@
       el.characterContainer.classList.remove('is-speaking-sway');
     }
 
-    /**
-     * 音声再生中の演出:
-     * - normal かつ talk.png がある場合: 音圧連動（または自然なリズム）で normal ↔ talk の口パク
-     * - それ以外の表情（happy / shy / surprised）または talk がない場合: 控えめにふわっと揺れる演出
-     */
     function startSpeaking(emotion) {
       stopLipSync();
 
@@ -555,7 +742,6 @@
         const rms = audioEngine.getRealtimeVolume();
 
         if (rms !== null) {
-          // Web Audio APIのリアルタイム音量で口パク（自然なヒステリシス付き）
           const openThreshold = 0.022;
           const closeThreshold = 0.013;
           const minHoldMs = 85;
@@ -567,14 +753,12 @@
             setMouthOpen(false);
             lastMouthToggleAt = now;
           } else if (mouthOpen && now - lastMouthToggleAt > 260) {
-            // 連続発声中も単調に開きっぱなしにならないよう一瞬閉じるリズムを入れる
             setMouthOpen(false);
             lastMouthToggleAt = now;
           }
 
           lipSyncTimer = setTimeout(tick, 65);
         } else {
-          // HTMLAudioElementフォールバック時は自然な発話リズムで切り替え
           const nextOpen = !mouthOpen;
           setMouthOpen(nextOpen);
           const delay = nextOpen
@@ -587,9 +771,6 @@
       tick();
     }
 
-    /**
-     * 感情に応じた立ち絵の滑らかなクロスフェード切り替え
-     */
     function setEmotion(emotion, { react = false } = {}) {
       const targetKey = VALID_EMOTIONS.includes(emotion) && hasSprite(emotion) ? emotion : 'normal';
       state.currentEmotion = targetKey;
@@ -605,7 +786,6 @@
       const nextLayer = layerMap.get(targetKey);
       if (!nextLayer) return;
 
-      // 口パク表示が残っていれば閉じる
       setMouthOpen(false);
 
       if (crossfadeTimer) {
@@ -621,7 +801,6 @@
         }
       });
 
-      // 前の表情を背面に保持したまま新しい表情をフェードイン（透け・チラつき防止）
       if (prevLayer) {
         prevLayer.classList.remove('is-active');
         prevLayer.classList.add('is-previous');
@@ -646,7 +825,6 @@
       if (!el.spriteStack) return;
       el.spriteStack.classList.remove('is-reacting');
       if (reactTimer) clearTimeout(reactTimer);
-      // reflow to restart subtle micro-reaction
       void el.spriteStack.offsetWidth;
       el.spriteStack.classList.add('is-reacting');
       reactTimer = setTimeout(() => {
@@ -679,14 +857,14 @@
   function hasRiffWaveHeader(bytes) {
     return (
       bytes.length >= 12 &&
-      bytes[0] === 0x52 && // R
-      bytes[1] === 0x49 && // I
-      bytes[2] === 0x46 && // F
-      bytes[3] === 0x46 && // F
-      bytes[8] === 0x57 && // W
-      bytes[9] === 0x41 && // A
-      bytes[10] === 0x56 && // V
-      bytes[11] === 0x45 // E
+      bytes[0] === 0x52 &&
+      bytes[1] === 0x49 &&
+      bytes[2] === 0x46 &&
+      bytes[3] === 0x46 &&
+      bytes[8] === 0x57 &&
+      bytes[9] === 0x41 &&
+      bytes[10] === 0x56 &&
+      bytes[11] === 0x45
     );
   }
 
@@ -708,8 +886,8 @@
     view.setUint32(4, 36 + pcmBytes.byteLength, true);
     writeAscii(8, 'WAVE');
     writeAscii(12, 'fmt ');
-    view.setUint32(16, 16, true); // PCM fmt chunk size
-    view.setUint16(20, 1, true); // PCM format
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
     view.setUint16(22, channels, true);
     view.setUint32(24, sampleRate, true);
     view.setUint32(28, byteRate, true);
@@ -739,7 +917,6 @@
       return { bytes, mimeType: lowerMime };
     }
 
-    // Raw Linear PCM (audio/l16, audio/pcm 等) の場合は44バイトWAVヘッダを付与
     const rateMatch = lowerMime.match(/rate=(\d+)/);
     const sampleRate = rateMatch ? Number(rateMatch[1]) || 24000 : 24000;
     return {
@@ -859,10 +1036,10 @@
   }
 
   /**
-   * モデルに応じた会話向けの thinkingConfig を返す
-   * - Gemini 3 / 4 / Helium: thinkingLevel（MINIMAL対応モデルはMINIMAL、それ以外はLOW）
-   * - Gemini 2.5: thinkingBudget（Flash系は0、Pro系は最小の128）
-   * - その他・旧モデル: 未指定（400エラー回避）
+   * レスポンス速度優先の会話向け thinkingConfig
+   * - Gemini 2.5 Flash系: thinkingBudget: 0（思考オフ）
+   * - Gemini 3.5 Flash-Lite / 3.6 Flash / Helium 等: thinkingLevel: 'MINIMAL'（実質オフ・最速）
+   * - Gemini 3.8 Flash / 4系: thinkingLevel: 'LOW'（最小レベル）
    */
   function buildThinkingConfig(modelName) {
     const lower = (modelName || '').trim().toLowerCase();
@@ -912,7 +1089,7 @@
 
     const body = {
       systemInstruction: {
-        parts: [{ text: SYSTEM_PROMPT }],
+        parts: [{ text: buildSystemPrompt() }],
       },
       contents: recentTurns.map((msg) => ({
         role: msg.role === 'user' ? 'user' : 'model',
@@ -979,9 +1156,6 @@
     return lower.includes('2.5') || lower.includes('3.1');
   }
 
-  /**
-   * Gemini 3.8 TTS（Interactions API）レスポンスから音声データを抽出
-   */
   function extractAudioFromInteractionResponse(data) {
     if (Array.isArray(data.steps)) {
       for (let i = data.steps.length - 1; i >= 0; i -= 1) {
@@ -1015,9 +1189,6 @@
     return null;
   }
 
-  /**
-   * TTS音声生成（Gemini 3.8 Interactions API / レガシー generateContent 両対応）
-   */
   async function synthesizeSpeech(text) {
     const { apiKey, ttsModel, voiceId } = state.settings;
 
@@ -1027,11 +1198,7 @@
       )}:generateContent`;
 
       const body = {
-        contents: [
-          {
-            parts: [{ text }],
-          },
-        ],
+        contents: [{ parts: [{ text }] }],
         generationConfig: {
           responseModalities: ['AUDIO'],
           speechConfig: {
@@ -1074,30 +1241,18 @@
       };
     }
 
-    // Gemini 3.8 Flash TTS / Flash-Lite TTS（custom voice_... ID 対応）
     const endpoint = 'https://generativelanguage.googleapis.com/v1beta/interactions';
     const body = {
       model: ttsModel,
       input: [
         {
           type: 'user_input',
-          content: [
-            {
-              type: 'text',
-              text,
-            },
-          ],
+          content: [{ type: 'text', text }],
         },
       ],
-      response_format: {
-        type: 'audio',
-      },
+      response_format: { type: 'audio' },
       generation_config: {
-        speech_config: [
-          {
-            voice: voiceId,
-          },
-        ],
+        speech_config: [{ voice: voiceId }],
       },
     };
 
@@ -1136,23 +1291,24 @@
   function updateVisualStatus() {
     const isThinking = state.isGeneratingText;
     const isSpeaking = state.isSpeaking;
+    const scene = getCurrentSituation();
 
     el.characterContainer.classList.toggle('is-thinking', isThinking && !isSpeaking);
     el.characterContainer.classList.toggle('is-speaking', isSpeaking);
     el.dialogueCard.classList.toggle('is-speaking', isSpeaking);
 
-    el.statusPill.classList.remove('is-thinking', 'is-speaking');
+    el.situationBtn.classList.remove('is-thinking', 'is-speaking');
     if (isSpeaking) {
       el.statusPill.textContent = 'お話し中…';
-      el.statusPill.classList.add('is-speaking');
+      el.situationBtn.classList.add('is-speaking');
     } else if (isThinking) {
       el.statusPill.textContent = '考え中…';
-      el.statusPill.classList.add('is-thinking');
+      el.situationBtn.classList.add('is-thinking');
     } else if (state.isGeneratingAudio) {
       el.statusPill.textContent = '音声準備中…';
-      el.statusPill.classList.add('is-thinking');
+      el.situationBtn.classList.add('is-thinking');
     } else {
-      el.statusPill.textContent = 'ティーサロン';
+      el.statusPill.textContent = scene.shortLabel;
     }
 
     const isBusy = state.isGeneratingText;
@@ -1175,6 +1331,11 @@
     const count = state.history.length;
     el.historyCount.hidden = count === 0;
     el.historyCount.textContent = count > 99 ? '99+' : String(count);
+  }
+
+  function hasAnyCachedSegment(messageId) {
+    const segments = state.audioCache.get(messageId);
+    return Array.isArray(segments) && segments.some(Boolean);
   }
 
   function setReplayButtonState(mode) {
@@ -1218,10 +1379,10 @@
         state.latestAssistantMessageId = msg.id;
         setDialogueText(msg.text);
         spriteController.setEmotion(msg.emotion || 'normal');
-        if (state.audioCache.has(msg.id)) {
-          setReplayButtonState(
-            audioEngine.getActiveMessageId() === msg.id ? 'playing' : 'ready'
-          );
+        if (state.isSpeaking && state.activeSpeechMessageId === msg.id) {
+          setReplayButtonState('playing');
+        } else if (hasAnyCachedSegment(msg.id)) {
+          setReplayButtonState('ready');
         } else if (state.settings.apiKey.trim()) {
           setReplayButtonState('generate');
         } else {
@@ -1285,28 +1446,52 @@
   }
 
   /* ==========================================================================
-     Audio Synthesis & Playback Flow
+     Sentence-Queue Pipelined TTS Synthesis & Playback
+     1文目を最速で生成＆再生開始し、再生中に2文目以降を裏で先読み生成
      ========================================================================== */
-  async function speakMessage(messageId, text, { emotion = null, forceSynthesize = false } = {}) {
-    if (!text) return;
+  function stopSpeechQueue() {
+    state.activeSpeechSessionId += 1;
+    audioEngine.stopCurrent();
 
-    if (emotion) {
-      spriteController.setEmotion(emotion);
-    }
+    const wasActive = state.isSpeaking || state.isGeneratingAudio || state.activeSpeechMessageId !== null;
+    state.isSpeaking = false;
+    state.isGeneratingAudio = false;
+    state.activeSpeechMessageId = null;
+    spriteController.stopLipSync();
 
-    const cached = !forceSynthesize ? state.audioCache.get(messageId) : null;
-    if (cached) {
-      const result = await audioEngine.play(cached.bytes, cached.mimeType, messageId);
-      if (!result.played && result.blocked) {
-        if (state.latestAssistantMessageId === messageId) {
-          setReplayButtonState('needs-tap');
-        }
-        showToast('自動再生が制限されました。「タップで再生」を押してください。');
+    if (wasActive) {
+      updateVisualStatus();
+      if (state.latestAssistantMessageId) {
+        setReplayButtonState(
+          hasAnyCachedSegment(state.latestAssistantMessageId) ? 'ready' : 'generate'
+        );
       }
-      return;
+      if (!el.historyModal.hidden) {
+        renderHistoryList();
+      }
+    }
+  }
+
+  async function speakMessageQueue(messageId, text, { emotion = null, forceSynthesize = false } = {}) {
+    const sentences = splitIntoSentences(text);
+    if (sentences.length === 0) return;
+
+    const targetEmotion = emotion || state.currentEmotion || 'normal';
+    spriteController.setEmotion(targetEmotion);
+
+    stopSpeechQueue();
+    const sessionId = state.activeSpeechSessionId;
+    state.activeSpeechMessageId = messageId;
+
+    let cachedSegments = state.audioCache.get(messageId);
+    if (forceSynthesize || !Array.isArray(cachedSegments) || cachedSegments.length !== sentences.length) {
+      cachedSegments = new Array(sentences.length).fill(null);
+      state.audioCache.set(messageId, cachedSegments);
     }
 
-    if (!state.settings.apiKey.trim()) {
+    const needsApiKey = cachedSegments.some((seg) => !seg);
+    if (needsApiKey && !state.settings.apiKey.trim()) {
+      state.activeSpeechMessageId = null;
       showError(
         'APIキーが設定されていません',
         '音声を生成するには、右上の歯車ボタンからGemini APIキーを設定してください。',
@@ -1315,37 +1500,132 @@
       return;
     }
 
-    state.isGeneratingAudio = true;
-    if (state.latestAssistantMessageId === messageId) {
-      setReplayButtonState('loading');
-    }
-    updateVisualStatus();
+    const inFlight = new Map();
+
+    const fetchSegment = (idx) => {
+      if (cachedSegments[idx]) {
+        return Promise.resolve(cachedSegments[idx]);
+      }
+      if (inFlight.has(idx)) {
+        return inFlight.get(idx);
+      }
+      const p = synthesizeSpeech(sentences[idx])
+        .then((audioData) => {
+          cachedSegments[idx] = audioData;
+          inFlight.delete(idx);
+          return audioData;
+        })
+        .catch((err) => {
+          inFlight.delete(idx);
+          throw err;
+        });
+      inFlight.set(idx, p);
+      return p;
+    };
+
+    let startedPlayback = false;
 
     try {
-      const audioData = await synthesizeSpeech(text);
-      state.audioCache.set(messageId, audioData);
-      state.isGeneratingAudio = false;
-      updateVisualStatus();
+      for (let i = 0; i < sentences.length; i += 1) {
+        if (sessionId !== state.activeSpeechSessionId) return;
 
-      const result = await audioEngine.play(audioData.bytes, audioData.mimeType, messageId);
-      if (!result.played) {
-        if (state.latestAssistantMessageId === messageId) {
-          setReplayButtonState(result.blocked ? 'needs-tap' : 'ready');
+        // 1文目（まだ再生開始前）だけ控えめなローディング表示
+        if (!startedPlayback && !cachedSegments[i]) {
+          state.isGeneratingAudio = true;
+          if (state.latestAssistantMessageId === messageId) {
+            setReplayButtonState('loading');
+          }
+          updateVisualStatus();
         }
-        if (result.blocked) {
-          showToast('自動再生が制限されました。「タップで再生」で再生できます。');
-        } else {
-          showError(
-            '音声の再生に失敗しました',
-            `お使いのブラウザで音声データを再生できませんでした（${result.error?.message || 'Audio playback error'}）。再生ボタンから再度お試しください。`
-          );
+
+        const audioData = await fetchSegment(i);
+        if (sessionId !== state.activeSpeechSessionId) return;
+
+        // 次の文があれば再生と並列で先読み生成を開始（途切れのない連続再生）
+        if (i + 1 < sentences.length && !cachedSegments[i + 1]) {
+          fetchSegment(i + 1).catch(() => {
+            // 再生ループ側で次の文をawaitするときに適切にエラー処理する
+          });
+        }
+
+        const result = await audioEngine.playSegment(audioData.bytes, audioData.mimeType, {
+          onStart: () => {
+            if (sessionId !== state.activeSpeechSessionId) return;
+            state.isGeneratingAudio = false;
+            if (!startedPlayback) {
+              startedPlayback = true;
+              state.isSpeaking = true;
+              spriteController.startSpeaking(targetEmotion);
+              if (state.latestAssistantMessageId === messageId) {
+                setReplayButtonState('playing');
+              }
+              updateVisualStatus();
+              if (!el.historyModal.hidden) {
+                renderHistoryList();
+              }
+            }
+          },
+        });
+
+        if (sessionId !== state.activeSpeechSessionId) return;
+
+        if (!result.played) {
+          state.isGeneratingAudio = false;
+          state.isSpeaking = false;
+          state.activeSpeechMessageId = null;
+          spriteController.stopLipSync();
+          updateVisualStatus();
+
+          if (result.blocked) {
+            if (state.latestAssistantMessageId === messageId) {
+              setReplayButtonState('needs-tap');
+            }
+            showToast('自動再生が制限されました。「タップで再生」で再生できます。');
+          } else if (!result.stopped) {
+            if (state.latestAssistantMessageId === messageId) {
+              setReplayButtonState('ready');
+            }
+            showError(
+              '音声の再生に失敗しました',
+              `お使いのブラウザで音声データを再生できませんでした（${result.error?.message || 'Audio playback error'}）。再生ボタンから再度お試しください。`
+            );
+          }
+
+          if (!el.historyModal.hidden) {
+            renderHistoryList();
+          }
+          return;
+        }
+      }
+
+      // 全文の再生が正常完了
+      if (sessionId === state.activeSpeechSessionId) {
+        state.isGeneratingAudio = false;
+        state.isSpeaking = false;
+        state.activeSpeechMessageId = null;
+        spriteController.stopLipSync();
+        updateVisualStatus();
+        if (state.latestAssistantMessageId === messageId) {
+          setReplayButtonState('ready');
+        }
+        if (!el.historyModal.hidden) {
+          renderHistoryList();
         }
       }
     } catch (err) {
+      if (sessionId !== state.activeSpeechSessionId) return;
+
       state.isGeneratingAudio = false;
+      state.isSpeaking = false;
+      state.activeSpeechMessageId = null;
+      spriteController.stopLipSync();
       updateVisualStatus();
+
       if (state.latestAssistantMessageId === messageId) {
-        setReplayButtonState('generate');
+        setReplayButtonState(hasAnyCachedSegment(messageId) ? 'ready' : 'generate');
+      }
+      if (!el.historyModal.hidden) {
+        renderHistoryList();
       }
 
       const formatted = formatErrorForUser(err, 'tts');
@@ -1358,7 +1638,7 @@
           onClick: () => {
             audioEngine.unlock();
             hideError();
-            speakMessage(messageId, text, { emotion, forceSynthesize: true });
+            speakMessageQueue(messageId, text, { emotion: targetEmotion, forceSynthesize: true });
           },
         };
       }
@@ -1391,9 +1671,13 @@
     }
 
     hideError();
-    audioEngine.stop();
+    stopSpeechQueue();
 
-    // ユーザー発言を履歴に追加
+    // スマホ送信後はキーボードを閉じて立ち絵全体＆表情変化を見やすくする
+    if (window.matchMedia('(pointer: coarse)').matches) {
+      el.messageInput.blur();
+    }
+
     const userMessage = {
       id: createMessageId(),
       role: 'user',
@@ -1404,7 +1688,6 @@
     saveHistory();
     updateHistoryCountBadge();
 
-    // 入力欄クリア
     el.messageInput.value = '';
     autoResizeTextarea();
 
@@ -1427,21 +1710,20 @@
       saveHistory();
       updateHistoryCountBadge();
 
+      // テキスト生成完了と同時に即座にセリフと表情チェンジを画面へ反映（音声を待たない）
       state.latestAssistantMessageId = assistantMessage.id;
       state.isGeneratingText = false;
-
-      // 感情タグに応じた立ち絵へ滑らかにクロスフェード
       spriteController.setEmotion(emotion, { react: true });
       setDialogueText(cleanText);
       updateVisualStatus();
 
       if (state.settings.voiceEnabled) {
-        await speakMessage(assistantMessage.id, cleanText, { emotion });
+        // バックグラウンドで文分割キューTTSを開始（1文目を最速再生）
+        speakMessageQueue(assistantMessage.id, cleanText, { emotion });
       } else {
         setReplayButtonState('generate');
       }
     } catch (err) {
-      // テキスト生成失敗時は直前のユーザー発言を履歴から戻し、入力欄に復元して再送しやすくする
       state.history = state.history.filter((m) => m.id !== userMessage.id);
       saveHistory();
       updateHistoryCountBadge();
@@ -1459,6 +1741,27 @@
           : null;
       showError(formatted.title, formatted.detail, action);
     }
+  }
+
+  /* ==========================================================================
+     Situation Modal
+     ========================================================================== */
+  function openSituationModal() {
+    el.situationModal.hidden = false;
+  }
+
+  function closeSituationModal() {
+    el.situationModal.hidden = true;
+  }
+
+  function handleSelectSituation(situationId) {
+    if (!SITUATIONS[situationId]) return;
+    saveSettings({
+      ...state.settings,
+      situation: situationId,
+    });
+    closeSituationModal();
+    applySituationTheme(situationId, { announce: true });
   }
 
   /* ==========================================================================
@@ -1553,15 +1856,15 @@
         const replay = document.createElement('button');
         replay.type = 'button';
         replay.className = 'history-replay-btn';
-        const isThisPlaying = audioEngine.getActiveMessageId() === msg.id;
+        const isThisPlaying = state.isSpeaking && state.activeSpeechMessageId === msg.id;
         replay.textContent = isThisPlaying ? '■ 停止' : '▶ 再生';
         replay.addEventListener('click', () => {
           audioEngine.unlock();
-          if (audioEngine.getActiveMessageId() === msg.id) {
-            audioEngine.stop();
+          if (state.activeSpeechMessageId === msg.id && (state.isSpeaking || state.isGeneratingAudio)) {
+            stopSpeechQueue();
           } else {
             hideError();
-            speakMessage(msg.id, msg.text, { emotion: msg.emotion || 'normal' });
+            speakMessageQueue(msg.id, msg.text, { emotion: msg.emotion || 'normal' });
           }
         });
         meta.appendChild(replay);
@@ -1615,7 +1918,7 @@
       return;
     }
 
-    audioEngine.stop();
+    stopSpeechQueue();
     state.history = [];
     state.audioCache.clear();
     saveHistory();
@@ -1627,69 +1930,111 @@
   }
 
   /* ==========================================================================
-     Input & Viewport Ergonomics (iPhone Keyboard Safe)
+     iPhone Safari Software Keyboard & VisualViewport Dynamic Sync
      ========================================================================== */
   function autoResizeTextarea() {
     el.messageInput.style.height = 'auto';
-    const nextHeight = Math.min(el.messageInput.scrollHeight, 96);
+    const maxH = el.appShell.classList.contains('is-keyboard-open') ? 68 : 96;
+    const nextHeight = Math.min(el.messageInput.scrollHeight, maxH);
     el.messageInput.style.height = `${nextHeight}px`;
     updateVisualStatus();
   }
 
   function setupVisualViewportSync() {
-    const syncHeight = () => {
-      if (window.matchMedia('(min-width: 540px)').matches) {
+    let baselineHeight = window.innerHeight || (window.visualViewport ? window.visualViewport.height : 800);
+    let inputFocused = false;
+
+    const syncViewport = () => {
+      const isDesktop = window.matchMedia('(min-width: 540px)').matches;
+      if (isDesktop) {
         document.documentElement.style.removeProperty('--app-height');
+        document.documentElement.style.removeProperty('--vv-offset-top');
+        el.appShell.classList.remove('is-keyboard-open');
+        el.dialogueCard.classList.remove('is-expanded');
         return;
       }
-      if (window.visualViewport) {
-        document.documentElement.style.setProperty(
-          '--app-height',
-          `${Math.round(window.visualViewport.height)}px`
-        );
+
+      const vv = window.visualViewport;
+      const vvHeight = Math.round(vv ? vv.height : window.innerHeight);
+      const vvOffsetTop = Math.max(0, Math.round(vv ? vv.offsetTop : 0));
+
+      if (!inputFocused && vvHeight > baselineHeight * 0.88) {
+        baselineHeight = Math.max(baselineHeight, vvHeight);
+      }
+
+      document.documentElement.style.setProperty('--app-height', `${vvHeight}px`);
+      document.documentElement.style.setProperty('--vv-offset-top', `${vvOffsetTop}px`);
+
+      const heightShrank = baselineHeight - vvHeight > 120;
+      const isCoarsePointer = window.matchMedia('(pointer: coarse)').matches;
+      const isKeyboardOpen = heightShrank || (inputFocused && isCoarsePointer);
+
+      el.appShell.classList.toggle('is-keyboard-open', isKeyboardOpen);
+      if (!isKeyboardOpen) {
+        el.dialogueCard.classList.remove('is-expanded');
+        if (window.scrollY !== 0) {
+          window.scrollTo(0, 0);
+        }
       }
     };
 
+    el.messageInput.addEventListener('focus', () => {
+      inputFocused = true;
+      syncViewport();
+      // iOS Safariのキーボードアニメーション完了後にも再同期
+      setTimeout(syncViewport, 120);
+      setTimeout(syncViewport, 320);
+    });
+
+    el.messageInput.addEventListener('blur', () => {
+      inputFocused = false;
+      setTimeout(syncViewport, 80);
+      setTimeout(syncViewport, 280);
+    });
+
     if (window.visualViewport) {
-      window.visualViewport.addEventListener('resize', syncHeight);
-      window.visualViewport.addEventListener('scroll', syncHeight);
+      window.visualViewport.addEventListener('resize', syncViewport);
+      window.visualViewport.addEventListener('scroll', syncViewport);
     }
-    window.addEventListener('resize', syncHeight);
-    syncHeight();
+
+    window.addEventListener('resize', () => {
+      if (!inputFocused) {
+        baselineHeight = window.innerHeight || baselineHeight;
+      }
+      syncViewport();
+    });
+
+    window.addEventListener('orientationchange', () => {
+      setTimeout(() => {
+        baselineHeight = window.innerHeight;
+        syncViewport();
+      }, 250);
+    });
+
+    syncViewport();
   }
 
   /* ==========================================================================
      Event Listeners & Initialization
      ========================================================================== */
   function bindEvents() {
-    // Audio状態変化をUI・立ち絵（口パク／お喋り揺れ）へ反映
-    audioEngine.setListener(({ playing, messageId }) => {
-      state.isSpeaking = playing;
+    // 場所（シチュエーション）選択モーダル
+    el.situationBtn.addEventListener('click', openSituationModal);
+    el.situationCloseBtn.addEventListener('click', closeSituationModal);
+    el.situationModal.addEventListener('click', (event) => {
+      if (event.target === el.situationModal) closeSituationModal();
+    });
+    el.situationCards.forEach((card) => {
+      card.addEventListener('click', () => {
+        handleSelectSituation(card.dataset.situationOption);
+      });
+    });
 
-      if (playing) {
-        const playingMsg = state.history.find((m) => m.id === messageId);
-        const emotion = playingMsg?.emotion || state.currentEmotion || 'normal';
-        spriteController.setEmotion(emotion);
-        spriteController.startSpeaking(emotion);
-      } else {
-        spriteController.stopLipSync();
-      }
-
-      updateVisualStatus();
-
-      if (state.latestAssistantMessageId) {
-        if (playing && messageId === state.latestAssistantMessageId) {
-          setReplayButtonState('playing');
-        } else if (state.audioCache.has(state.latestAssistantMessageId)) {
-          setReplayButtonState('ready');
-        } else {
-          setReplayButtonState('generate');
-        }
-      }
-
-      if (!el.historyModal.hidden) {
-        renderHistoryList();
-      }
+    // キーボード展開中：メッセージ枠タップでコンパクト表示 ↔ 展開を切り替え
+    el.dialogueCard.addEventListener('click', (event) => {
+      if (!el.appShell.classList.contains('is-keyboard-open')) return;
+      if (event.target.closest('#replay-btn')) return;
+      el.dialogueCard.classList.toggle('is-expanded');
     });
 
     // 音声ON/OFF切り替え
@@ -1698,7 +2043,7 @@
       if (nextEnabled) {
         audioEngine.unlock();
       } else {
-        audioEngine.stop();
+        stopSpeechQueue();
       }
       saveSettings({
         ...state.settings,
@@ -1708,21 +2053,21 @@
       showToast(nextEnabled ? '音声読み上げをONにしました' : '音声読み上げをOFFにしました');
     });
 
-    // 最新セリフの再生／停止ボタン（自動再生制限の確実なフォールバック）
+    // 最新セリフの再生／停止ボタン
     el.replayBtn.addEventListener('click', () => {
       const msgId = state.latestAssistantMessageId;
       if (!msgId) return;
 
       audioEngine.unlock();
-      if (audioEngine.getActiveMessageId() === msgId) {
-        audioEngine.stop();
+      if (state.activeSpeechMessageId === msgId && (state.isSpeaking || state.isGeneratingAudio)) {
+        stopSpeechQueue();
         return;
       }
 
       const targetMsg = state.history.find((m) => m.id === msgId);
       if (targetMsg) {
         hideError();
-        speakMessage(msgId, targetMsg.text, { emotion: targetMsg.emotion || 'normal' });
+        speakMessageQueue(msgId, targetMsg.text, { emotion: targetMsg.emotion || 'normal' });
       }
     });
 
@@ -1779,6 +2124,7 @@
     // Escapeキーでモーダルを閉じる
     document.addEventListener('keydown', (event) => {
       if (event.key === 'Escape') {
+        if (!el.situationModal.hidden) closeSituationModal();
         if (!el.settingsModal.hidden) closeSettingsModal();
         if (!el.historyModal.hidden) closeHistoryModal();
       }
@@ -1792,6 +2138,7 @@
     updateVoiceToggleUI();
     updateSettingsBadge();
     updateHistoryCountBadge();
+    applySituationTheme(state.settings.situation);
     refreshLatestDialogueFromHistory();
     autoResizeTextarea();
     updateVisualStatus();

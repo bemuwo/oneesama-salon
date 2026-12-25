@@ -4,14 +4,14 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>お姉様 — AI音声会話ティーサロン</title>
-  <meta name="description" content="優雅で優しいケモ耳のお姉様と、表情変化と音声付きで会話を楽しめるiPhone向けAIコンパニオンWebアプリです。">
+  <meta name="description" content="優雅で優しいケモ耳のお姉様と、表情変化・シチュエーション切替・音声付きで会話を楽しめるiPhone向けAIコンパニオンWebアプリです。">
 
   <!-- iPhone Safari PWA ("ホーム画面に追加") 対応 -->
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="お姉様">
-  <meta name="theme-color" content="#FAF2E6">
+  <meta name="theme-color" id="theme-color-meta" content="#FFFBF4">
   <meta name="format-detection" content="telephone=no">
 
   <link rel="manifest" href="./manifest.json">
@@ -26,16 +26,20 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;600;700&family=Zen+Maru+Gothic:wght@400;500;700&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="./styles.css?v=3">
+  <link rel="stylesheet" href="./styles.css?v=4">
 </head>
-<body>
+<body data-situation="salon">
   <div class="salon-backdrop" aria-hidden="true"></div>
 
-  <div class="app-shell" id="app-shell">
-    <!-- ティーサロンの温かな陽光＆パーティクル演出 -->
+  <div class="app-shell" id="app-shell" data-situation="salon">
+    <!-- 背景画像レイヤー（bg_salon.jpg / bg_cafe.jpg / bg_night.jpg 配置時に自動表示） -->
+    <div class="salon-bg-image" id="salon-bg-image" aria-hidden="true"></div>
+
+    <!-- シチュエーション別の光・パーティクル演出 -->
     <div class="salon-atmosphere" aria-hidden="true">
       <div class="sunbeam sunbeam--primary"></div>
       <div class="sunbeam sunbeam--secondary"></div>
+      <div class="hearth-glow"></div>
       <div class="ambient-glow ambient-glow--top"></div>
       <div class="ambient-glow ambient-glow--center"></div>
       <div class="salon-particles">
@@ -114,11 +118,24 @@
     <!-- 立ち絵下部とUIを自然になじませる繊細なヴェール -->
     <div class="stage-bottom-veil" aria-hidden="true"></div>
 
-    <!-- ヘッダー（左上：名前と状態 / 右上：音声ON/OFF・設定） -->
+    <!-- ヘッダー（左上：名前と場所切替ボタン / 右上：音声ON/OFF・設定） -->
     <header class="top-bar">
       <div class="brand-area">
         <h1 class="brand-title">お姉様</h1>
-        <span class="status-pill" id="status-pill" aria-live="polite">ティーサロン</span>
+        <button
+          type="button"
+          id="situation-btn"
+          class="situation-pill-btn"
+          aria-haspopup="dialog"
+          aria-label="場所（シチュエーション）を切り替える"
+          title="場所を変更"
+        >
+          <span class="situation-pill-icon" id="situation-pill-icon" aria-hidden="true">☕</span>
+          <span class="situation-pill-text" id="status-pill" aria-live="polite">ティーサロン</span>
+          <svg class="chevron-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="6 9 12 15 18 9"></polyline>
+          </svg>
+        </button>
       </div>
 
       <div class="top-actions">
@@ -152,7 +169,7 @@
         >
           <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="12" cy="12" r="3"></circle>
-            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l-.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
           </svg>
           <span class="badge-dot" id="settings-badge-dot" hidden aria-hidden="true"></span>
         </button>
@@ -256,6 +273,61 @@
     </section>
   </div>
 
+  <!-- 場所（シチュエーション）選択モーダル -->
+  <div class="modal-overlay" id="situation-modal" role="dialog" aria-modal="true" aria-labelledby="situation-modal-title" hidden>
+    <div class="modal-sheet modal-sheet--situation">
+      <div class="modal-handle" aria-hidden="true"></div>
+      <div class="modal-header">
+        <h2 id="situation-modal-title" class="modal-title">場所（シチュエーション）</h2>
+        <button type="button" class="modal-close-btn" id="situation-close-btn" aria-label="場所選択を閉じる">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <div class="modal-content situation-picker">
+        <p class="situation-intro">
+          選んだ場所に合わせて背景の雰囲気とお姉様の会話が変わりますわ。
+        </p>
+
+        <div class="situation-grid" id="situation-grid">
+          <button type="button" class="situation-card is-selected" data-situation-option="salon">
+            <span class="situation-swatch situation-swatch--salon" aria-hidden="true">☕</span>
+            <span class="situation-card-body">
+              <span class="situation-card-title">ティーサロン（洋館のお部屋）</span>
+              <span class="situation-card-desc">温かな陽射しと紅茶の香りが広がる上品なお部屋</span>
+            </span>
+            <span class="situation-check" aria-hidden="true">✓</span>
+          </button>
+
+          <button type="button" class="situation-card" data-situation-option="cafe">
+            <span class="situation-swatch situation-swatch--cafe" aria-hidden="true">🌿</span>
+            <span class="situation-card-body">
+              <span class="situation-card-title">午後のテラスカフェ</span>
+              <span class="situation-card-desc">そよ風と木漏れ日が心地よい爽やかなオープンテラス</span>
+            </span>
+            <span class="situation-check" aria-hidden="true">✓</span>
+          </button>
+
+          <button type="button" class="situation-card" data-situation-option="night">
+            <span class="situation-swatch situation-swatch--night" aria-hidden="true">🕯️</span>
+            <span class="situation-card-body">
+              <span class="situation-card-title">夜の書斎・暖炉</span>
+              <span class="situation-card-desc">暖炉の揺れる灯りに包まれた静かで落ち着いた夜</span>
+            </span>
+            <span class="situation-check" aria-hidden="true">✓</span>
+          </button>
+        </div>
+
+        <p class="situation-bg-hint">
+          ※同じフォルダに <code>bg_salon.jpg</code> / <code>bg_cafe.jpg</code> / <code>bg_night.jpg</code> を配置すると自動で背景画像として表示されます。
+        </p>
+      </div>
+    </div>
+  </div>
+
   <!-- 設定モーダル -->
   <div class="modal-overlay" id="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title" hidden>
     <div class="modal-sheet modal-sheet--settings">
@@ -317,19 +389,19 @@
             id="setting-text-model"
             class="field-input"
             list="text-model-suggestions"
-            placeholder="gemini-3.8-flash"
+            placeholder="gemini-3.5-flash-lite"
             autocomplete="off"
             autocapitalize="off"
             autocorrect="off"
             spellcheck="false"
           >
           <datalist id="text-model-suggestions">
-            <option value="gemini-3.8-flash"></option>
             <option value="gemini-3.5-flash-lite"></option>
-            <option value="gemini-4-hydrogen"></option>
-            <option value="gemini-2.5-flash"></option>
+            <option value="gemini-2.5-flash-lite"></option>
+            <option value="gemini-3.8-flash"></option>
+            <option value="gemini-3.6-flash"></option>
           </datalist>
-          <p class="field-hint">返答の文章生成に使うモデル名です（自由に変更可能）。</p>
+          <p class="field-hint">高速応答には軽量モデル <code>gemini-3.5-flash-lite</code>（最小思考）や <code>gemini-2.5-flash-lite</code>（思考オフ）がおすすめです。</p>
         </div>
 
         <div class="field-group">
@@ -350,7 +422,7 @@
             <option value="gemini-3.8-flash-lite-tts"></option>
             <option value="gemini-2.5-flash-preview-tts"></option>
           </datalist>
-          <p class="field-hint"><code>voice_...</code> 形式のカスタムVoice IDには <code>gemini-3.8-flash-tts</code> または <code>gemini-3.8-flash-lite-tts</code> を推奨します。</p>
+          <p class="field-hint"><code>voice_...</code> 形式には <code>gemini-3.8-flash-tts</code> またはさらに高速な <code>gemini-3.8-flash-lite-tts</code> が対応しています。</p>
         </div>
 
         <div class="settings-footer">
@@ -393,6 +465,6 @@
   <!-- iOS Safariフォールバック用オーディオ要素 -->
   <audio id="fallback-audio" playsinline preload="auto" hidden></audio>
 
-  <script src="./app.js?v=3"></script>
+  <script src="./app.js?v=4"></script>
 </body>
 </html>
