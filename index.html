@@ -27,12 +27,12 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;600;700&family=Zen+Maru+Gothic:wght@400;500;700&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="./styles.css?v=8">
+  <link rel="stylesheet" href="./styles.css?v=9">
 </head>
-<body data-situation="salon">
+<body data-situation="salon" data-ui-theme="navy">
   <div class="salon-backdrop" aria-hidden="true"></div>
 
-  <div class="app-shell" id="app-shell" data-situation="salon">
+  <div class="app-shell" id="app-shell" data-situation="salon" data-ui-theme="navy">
     <h1 class="sr-only">お姉様 — AIコンパニオン ティーサロン</h1>
 
     <!-- 9:16 フルスクリーン背景レイヤー（bg_*.jpg 配置時は object-fit: cover で自動表示） -->
@@ -345,6 +345,57 @@
         </p>
 
         <div class="field-group">
+          <span class="field-label" id="setting-ui-theme-label">UIカラーテーマ</span>
+          <div class="theme-option-grid" id="setting-ui-theme-group" role="radiogroup" aria-labelledby="setting-ui-theme-label">
+            <button
+              type="button"
+              class="theme-option-btn is-selected"
+              data-theme-option="navy"
+              role="radio"
+              aria-checked="true"
+            >
+              <span class="theme-swatch theme-swatch--navy" aria-hidden="true">
+                <span class="theme-swatch-sample">あ</span>
+                <span class="theme-swatch-check">✓</span>
+              </span>
+              <span class="theme-option-name">ディープネイビー</span>
+              <span class="theme-option-desc">標準・上品な紺</span>
+            </button>
+
+            <button
+              type="button"
+              class="theme-option-btn"
+              data-theme-option="mocha"
+              role="radio"
+              aria-checked="false"
+            >
+              <span class="theme-swatch theme-swatch--mocha" aria-hidden="true">
+                <span class="theme-swatch-sample">あ</span>
+                <span class="theme-swatch-check">✓</span>
+              </span>
+              <span class="theme-option-name">アンティークモカ</span>
+              <span class="theme-option-desc">落ち着いたグレージュ</span>
+            </button>
+
+            <button
+              type="button"
+              class="theme-option-btn"
+              data-theme-option="lavender"
+              role="radio"
+              aria-checked="false"
+            >
+              <span class="theme-swatch theme-swatch--lavender" aria-hidden="true">
+                <span class="theme-swatch-sample">あ</span>
+                <span class="theme-swatch-check">✓</span>
+              </span>
+              <span class="theme-option-name">ダスティラベンダー</span>
+              <span class="theme-option-desc">優美なくすみ紫</span>
+            </button>
+          </div>
+          <p class="field-hint">セリフ枠・入力欄・上部ボタンのすりガラス配色を切り替えます（選択すると背景に即プレビューされます）。</p>
+        </div>
+
+        <div class="field-group">
           <label for="setting-api-key" class="field-label">Gemini API Key</label>
           <div class="password-field">
             <input
@@ -465,6 +516,6 @@
   <!-- iOS Safariフォールバック用オーディオ要素 -->
   <audio id="fallback-audio" playsinline preload="auto" hidden></audio>
 
-  <script src="./app.js?v=6"></script>
+  <script src="./app.js?v=7"></script>
 </body>
 </html>

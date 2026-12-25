@@ -167,6 +167,12 @@
     },
   ];
 
+  const UI_THEMES = {
+    navy: { id: 'navy', label: 'ディープネイビー' },
+    mocha: { id: 'mocha', label: 'アンティークモカ' },
+    lavender: { id: 'lavender', label: 'ダスティラベンダー' },
+  };
+
   const DEFAULT_SETTINGS = {
     apiKey: '',
     voiceId: 'voice_zft2wce1b7en',
@@ -174,6 +180,7 @@
     ttsModel: 'gemini-3.8-flash-tts',
     voiceEnabled: true,
     situation: 'salon',
+    uiTheme: 'navy',
   };
 
   const VALID_EMOTIONS = ['normal', 'happy', 'shy', 'surprised'];
@@ -241,6 +248,7 @@
     settingsCloseBtn: document.getElementById('settings-close-btn'),
     settingsCancelBtn: document.getElementById('settings-cancel-btn'),
     settingsForm: document.getElementById('settings-form'),
+    settingUiThemeBtns: Array.from(document.querySelectorAll('[data-theme-option]')),
     settingApiKey: document.getElementById('setting-api-key'),
     toggleApiKeyBtn: document.getElementById('toggle-api-key-btn'),
     settingVoiceId: document.getElementById('setting-voice-id'),
@@ -263,6 +271,7 @@
   const state = {
     settings: loadSettings(),
     history: loadHistory(),
+    pendingUiTheme: 'navy',
     currentEmotion: 'normal',
     isGeneratingText: false,
     isGeneratingAudio: false,
@@ -286,6 +295,27 @@
   function normalizeSituationId(id) {
     if (id === 'night') return 'study'; // 旧IDからのシームレス移行
     return typeof id === 'string' && SITUATIONS[id] ? id : DEFAULT_SETTINGS.situation;
+  }
+
+  function normalizeUiTheme(themeId) {
+    return typeof themeId === 'string' && UI_THEMES[themeId]
+      ? themeId
+      : DEFAULT_SETTINGS.uiTheme;
+  }
+
+  function applyUiTheme(themeId) {
+    const normalized = normalizeUiTheme(themeId);
+    document.body.dataset.uiTheme = normalized;
+    el.appShell.dataset.uiTheme = normalized;
+  }
+
+  function syncUiThemeSelector(themeId) {
+    const normalized = normalizeUiTheme(themeId);
+    el.settingUiThemeBtns.forEach((btn) => {
+      const isSelected = btn.dataset.themeOption === normalized;
+      btn.classList.toggle('is-selected', isSelected);
+      btn.setAttribute('aria-checked', String(isSelected));
+    });
   }
 
   function loadSettings() {
@@ -312,6 +342,7 @@
             ? parsed.voiceEnabled
             : DEFAULT_SETTINGS.voiceEnabled,
         situation: normalizeSituationId(parsed.situation),
+        uiTheme: normalizeUiTheme(parsed.uiTheme),
       };
     } catch {
       return { ...DEFAULT_SETTINGS };
@@ -1996,6 +2027,8 @@
   }
 
   function openSettingsModal() {
+    state.pendingUiTheme = normalizeUiTheme(state.settings.uiTheme);
+    syncUiThemeSelector(state.pendingUiTheme);
     el.settingApiKey.value = state.settings.apiKey;
     el.settingApiKey.type = 'password';
     el.toggleApiKeyBtn.textContent = '表示';
@@ -2013,6 +2046,8 @@
 
   function closeSettingsModal() {
     el.settingsModal.hidden = true;
+    // 保存せず閉じた場合はプレビュー中のUIテーマを保存済みの値に戻す
+    applyUiTheme(state.settings.uiTheme);
   }
 
   function handleSettingsSubmit(event) {
@@ -2022,6 +2057,7 @@
     const voiceId = el.settingVoiceId.value.trim() || DEFAULT_SETTINGS.voiceId;
     const textModel = el.settingTextModel.value.trim() || DEFAULT_SETTINGS.textModel;
     const ttsModel = el.settingTtsModel.value.trim() || DEFAULT_SETTINGS.ttsModel;
+    const uiTheme = normalizeUiTheme(state.pendingUiTheme);
 
     saveSettings({
       ...state.settings,
@@ -2029,8 +2065,10 @@
       voiceId,
       textModel,
       ttsModel,
+      uiTheme,
     });
 
+    applyUiTheme(uiTheme);
     updateSettingsBadge();
     if (!state.history.length) {
       refreshLatestDialogueFromHistory();
@@ -2041,10 +2079,13 @@
   }
 
   function handleResetDefaults() {
+    state.pendingUiTheme = DEFAULT_SETTINGS.uiTheme;
+    syncUiThemeSelector(state.pendingUiTheme);
+    applyUiTheme(state.pendingUiTheme);
     el.settingVoiceId.value = DEFAULT_SETTINGS.voiceId;
     el.settingTextModel.value = DEFAULT_SETTINGS.textModel;
     el.settingTtsModel.value = DEFAULT_SETTINGS.ttsModel;
-    showToast('モデル名とVoice IDを初期値に戻しました（「保存する」で確定）');
+    showToast('テーマ・モデル名・Voice IDを初期値に戻しました（「保存する」で確定）');
   }
 
   function renderHistoryList() {
@@ -2320,6 +2361,14 @@
     el.settingsCancelBtn.addEventListener('click', closeSettingsModal);
     el.settingsForm.addEventListener('submit', handleSettingsSubmit);
     el.resetDefaultsBtn.addEventListener('click', handleResetDefaults);
+    el.settingUiThemeBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const chosen = normalizeUiTheme(btn.dataset.themeOption);
+        state.pendingUiTheme = chosen;
+        syncUiThemeSelector(chosen);
+        applyUiTheme(chosen);
+      });
+    });
     el.toggleApiKeyBtn.addEventListener('click', () => {
       const isPassword = el.settingApiKey.type === 'password';
       el.settingApiKey.type = isPassword ? 'text' : 'password';
@@ -2355,6 +2404,7 @@
     updateVoiceToggleUI();
     updateSettingsBadge();
     updateHistoryCountBadge();
+    applyUiTheme(state.settings.uiTheme);
     applySituationTheme(state.settings.situation);
     refreshLatestDialogueFromHistory();
     autoResizeTextarea();

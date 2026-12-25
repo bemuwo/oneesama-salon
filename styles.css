@@ -21,39 +21,39 @@
   --gold-border: rgba(207, 169, 107, 0.64);
   --gold-hairline: rgba(207, 169, 107, 0.36);
 
-  /* High-contrast readable dark inks */
+  /* High-contrast dark inks for light paper modals */
   --ink-primary: #2B221E;
   --ink-secondary: #4D433F;
   --ink-muted: #6E625C;
 
-  /* Day/Bright Frosted Cream Glass */
-  --dialogue-bg: rgba(255, 252, 246, 0.78);
-  --glass-white: linear-gradient(
+  /* Default UI Color Theme: ディープネイビー（全背景統一・深い紺色すりガラス） */
+  --ui-glass-bg: rgba(22, 28, 48, 0.78);
+  --ui-glass-grad: linear-gradient(
     180deg,
-    rgba(255, 253, 248, 0.82) 0%,
-    rgba(251, 245, 235, 0.74) 100%
+    rgba(27, 35, 60, 0.82) 0%,
+    rgba(18, 24, 42, 0.76) 100%
   );
-  --float-bg: rgba(255, 252, 246, 0.80);
-
-  /* Night/Dusk Frosted Dress-Navy Glass */
-  --night-glass-bg: rgba(20, 26, 44, 0.76);
-  --night-glass-grad: linear-gradient(
-    180deg,
-    rgba(25, 33, 56, 0.80) 0%,
-    rgba(16, 22, 38, 0.74) 100%
-  );
-  --night-float-bg: rgba(20, 26, 44, 0.76);
-  --night-ink: #F8F4EC;
-  --night-ink-muted: rgba(248, 244, 236, 0.66);
-  --night-gold-border: rgba(218, 186, 128, 0.66);
+  --ui-glass-hover: rgba(30, 39, 66, 0.88);
+  --ui-ink: #F6F1E7;
+  --ui-ink-muted: rgba(246, 241, 231, 0.62);
+  --ui-ink-loading: rgba(246, 241, 231, 0.78);
+  --ui-border: rgba(218, 194, 146, 0.55);
+  --ui-border-strong: #E5C891;
+  --ui-gold-accent: #E5C891;
+  --ui-accent-bg: #1F2E4E;
+  --ui-accent-grad: linear-gradient(135deg, #2F436E 0%, #1B2742 100%);
+  --ui-accent-hover-grad: linear-gradient(135deg, #3A5285 0%, #243458 100%);
+  --ui-voice-active-ink: #F7E2B2;
+  --ui-focus-ring: rgba(229, 200, 145, 0.24);
+  --ui-shadow-float: 0 6px 18px rgba(8, 12, 24, 0.34), 0 1px 4px rgba(8, 12, 24, 0.20);
+  --ui-shadow-dialogue: 0 16px 38px rgba(6, 10, 22, 0.42), 0 3px 10px rgba(6, 10, 22, 0.22);
+  --ui-shadow-nameplate: 0 6px 16px rgba(6, 10, 22, 0.44);
+  --ui-inner-top: rgba(255, 246, 226, 0.16);
+  --ui-inner-ring: rgba(255, 246, 226, 0.06);
 
   --danger-bg: rgba(255, 244, 244, 0.97);
   --danger-border: rgba(188, 72, 84, 0.42);
   --danger-ink: #84222D;
-
-  --shadow-float: 0 6px 18px rgba(24, 34, 58, 0.16), 0 1px 4px rgba(24, 34, 58, 0.08);
-  --shadow-dialogue: 0 14px 36px rgba(20, 28, 48, 0.22), 0 3px 10px rgba(20, 28, 48, 0.10);
-  --shadow-nameplate: 0 6px 14px rgba(20, 30, 52, 0.30);
 
   /* Typography */
   --font-serif: "Shippori Mincho", "Hiragino Mincho ProN", "Yu Mincho", Georgia, serif;
@@ -69,6 +69,60 @@
   --safe-right: env(safe-area-inset-right, 0px);
 
   --radius-pill: 999px;
+}
+
+/* UIカラーテーマ 2: アンティークモカ（ミルクティー・ダークグレージュ系すりガラス） */
+.app-shell[data-ui-theme="mocha"] {
+  --ui-glass-bg: rgba(68, 56, 48, 0.78);
+  --ui-glass-grad: linear-gradient(
+    180deg,
+    rgba(78, 65, 56, 0.82) 0%,
+    rgba(58, 47, 40, 0.76) 100%
+  );
+  --ui-glass-hover: rgba(84, 70, 60, 0.88);
+  --ui-ink: #F8F2E8;
+  --ui-ink-muted: rgba(248, 242, 232, 0.64);
+  --ui-ink-loading: rgba(248, 242, 232, 0.78);
+  --ui-border: rgba(224, 198, 152, 0.56);
+  --ui-border-strong: #EAD0A3;
+  --ui-gold-accent: #EAD0A3;
+  --ui-accent-bg: #4E3E34;
+  --ui-accent-grad: linear-gradient(135deg, #6A5446 0%, #43342B 100%);
+  --ui-accent-hover-grad: linear-gradient(135deg, #7B6252 0%, #524035 100%);
+  --ui-voice-active-ink: #FAE5BE;
+  --ui-focus-ring: rgba(234, 208, 163, 0.24);
+  --ui-shadow-float: 0 6px 18px rgba(26, 17, 11, 0.34), 0 1px 4px rgba(26, 17, 11, 0.20);
+  --ui-shadow-dialogue: 0 16px 38px rgba(24, 15, 10, 0.40), 0 3px 10px rgba(24, 15, 10, 0.22);
+  --ui-shadow-nameplate: 0 6px 16px rgba(24, 15, 10, 0.42);
+  --ui-inner-top: rgba(255, 246, 230, 0.18);
+  --ui-inner-ring: rgba(255, 246, 230, 0.07);
+}
+
+/* UIカラーテーマ 3: ダスティラベンダー（くすみディープラベンダー系すりガラス） */
+.app-shell[data-ui-theme="lavender"] {
+  --ui-glass-bg: rgba(54, 46, 72, 0.78);
+  --ui-glass-grad: linear-gradient(
+    180deg,
+    rgba(64, 55, 86, 0.82) 0%,
+    rgba(45, 38, 61, 0.76) 100%
+  );
+  --ui-glass-hover: rgba(70, 60, 94, 0.88);
+  --ui-ink: #F6F1F5;
+  --ui-ink-muted: rgba(246, 241, 245, 0.64);
+  --ui-ink-loading: rgba(246, 241, 245, 0.78);
+  --ui-border: rgba(220, 196, 156, 0.55);
+  --ui-border-strong: #E6CCA0;
+  --ui-gold-accent: #E6CCA0;
+  --ui-accent-bg: #43375C;
+  --ui-accent-grad: linear-gradient(135deg, #5B4C7D 0%, #382E4F 100%);
+  --ui-accent-hover-grad: linear-gradient(135deg, #6B5A91 0%, #463A61 100%);
+  --ui-voice-active-ink: #F8E3BA;
+  --ui-focus-ring: rgba(230, 204, 160, 0.24);
+  --ui-shadow-float: 0 6px 18px rgba(18, 12, 30, 0.34), 0 1px 4px rgba(18, 12, 30, 0.20);
+  --ui-shadow-dialogue: 0 16px 38px rgba(16, 11, 28, 0.42), 0 3px 10px rgba(16, 11, 28, 0.22);
+  --ui-shadow-nameplate: 0 6px 16px rgba(16, 11, 28, 0.44);
+  --ui-inner-top: rgba(255, 246, 236, 0.17);
+  --ui-inner-ring: rgba(255, 246, 236, 0.06);
 }
 
 *,
@@ -727,11 +781,14 @@ body {
   text-align: center;
   padding: 26px 22px;
   border-radius: 22px;
-  background: var(--float-bg);
-  border: 1.5px solid var(--gold-border);
-  color: var(--ink-secondary);
+  background-color: var(--ui-glass-bg);
+  background-image: var(--ui-glass-grad);
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  border: 1.5px solid var(--ui-border);
+  color: var(--ui-ink);
   max-width: 280px;
-  box-shadow: var(--shadow-dialogue);
+  box-shadow: var(--ui-shadow-dialogue);
 }
 
 .character-fallback[hidden] {
@@ -740,7 +797,7 @@ body {
 
 .fallback-emblem {
   font-size: 1.6rem;
-  color: var(--gold-main);
+  color: var(--ui-gold-accent);
   margin-bottom: 8px;
 }
 
@@ -748,17 +805,18 @@ body {
   margin: 0 0 6px;
   font-family: var(--font-serif);
   font-weight: 700;
-  color: var(--navy-main);
+  color: var(--ui-ink);
 }
 
 .fallback-desc {
   margin: 0;
   font-size: 0.8rem;
   line-height: 1.5;
+  color: var(--ui-ink-loading);
 }
 
 /* ==========================================================================
-   上部フローティングボタン群（白ベース＋シャンパンゴールド細枠＋ドロップシャドウ）
+   上部フローティングボタン群（テーマ連動すりガラス＋シャンパンゴールド細枠）
    ========================================================================== */
 .top-bar {
   position: relative;
@@ -783,14 +841,15 @@ body {
   justify-content: center;
   height: 40px;
   border-radius: var(--radius-pill);
-  border: 1.5px solid rgba(207, 169, 107, 0.62);
-  background-color: var(--float-bg);
+  border: 1.5px solid var(--ui-border);
+  background-color: var(--ui-glass-bg);
+  background-image: var(--ui-glass-grad);
   backdrop-filter: blur(14px) saturate(140%);
   -webkit-backdrop-filter: blur(14px) saturate(140%);
-  color: #253659;
+  color: var(--ui-ink);
   font-family: var(--font-sans);
   cursor: pointer;
-  box-shadow: var(--shadow-float), inset 0 1px 0 rgba(255, 255, 255, 0.72);
+  box-shadow: var(--ui-shadow-float), inset 0 1px 0 var(--ui-inner-top);
   transition: transform 0.15s ease, background-color 0.35s ease, border-color 0.35s ease, color 0.35s ease, box-shadow 0.35s ease;
 }
 
@@ -815,8 +874,8 @@ body {
 
 .float-pill-btn:hover,
 .float-circle-btn:hover {
-  background-color: rgba(255, 253, 248, 0.92);
-  border-color: var(--gold-main);
+  background-color: var(--ui-glass-hover);
+  border-color: var(--ui-border-strong);
 }
 
 .pill-icon {
@@ -829,14 +888,14 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: #253659;
+  color: var(--ui-ink);
 }
 
 .chevron-svg {
   width: 14px;
   height: 14px;
   flex-shrink: 0;
-  color: var(--gold-deep);
+  color: var(--ui-gold-accent);
 }
 
 .top-actions {
@@ -846,17 +905,17 @@ body {
   flex-shrink: 0;
 }
 
-/* 音声ON時は気品ある紺色アクティブ表示 */
+/* 音声ON時はテーマ同系色のリッチアクセント＋シャンパンゴールド枠 */
 .float-circle-btn.is-voice-on {
-  background-color: #1F2E4E;
-  background-image: linear-gradient(145deg, var(--navy-main) 0%, var(--navy-deep) 100%);
-  border-color: var(--gold-main);
-  color: #FAF4E8;
+  background-color: var(--ui-accent-bg);
+  background-image: var(--ui-accent-grad);
+  border-color: var(--ui-border-strong);
+  color: var(--ui-voice-active-ink);
 }
 
 .float-circle-btn.is-voice-on:hover {
-  background-color: #2A3D66;
-  background-image: linear-gradient(145deg, var(--navy-soft) 0%, var(--navy-main) 100%);
+  background-color: var(--ui-accent-bg);
+  background-image: var(--ui-accent-hover-grad);
 }
 
 .float-circle-btn .icon-voice-off {
@@ -864,7 +923,7 @@ body {
 }
 
 .float-circle-btn:not(.is-voice-on) {
-  color: var(--ink-muted);
+  color: var(--ui-ink-muted);
 }
 
 .float-circle-btn:not(.is-voice-on) .icon-voice-on {
@@ -889,15 +948,16 @@ body {
   height: 18px;
   padding: 0 5px;
   border-radius: var(--radius-pill);
-  background: linear-gradient(135deg, var(--navy-main) 0%, var(--navy-deep) 100%);
-  border: 1.5px solid var(--gold-bright);
-  color: var(--cream);
+  background-color: var(--ui-accent-bg);
+  background-image: var(--ui-accent-grad);
+  border: 1.5px solid var(--ui-border-strong);
+  color: #FFFBF2;
   font-size: 0.64rem;
   font-weight: 700;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 2px 6px rgba(24, 34, 58, 0.28);
+  box-shadow: 0 2px 6px rgba(10, 14, 28, 0.36);
 }
 
 .float-count-badge[hidden] {
@@ -911,8 +971,8 @@ body {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #C9525E;
-  box-shadow: 0 0 0 2px #FFFFFF;
+  background: #E05A67;
+  box-shadow: 0 0 0 2px rgba(246, 241, 231, 0.92);
 }
 
 /* ==========================================================================
@@ -1019,7 +1079,7 @@ body {
   padding-top: 8px;
 }
 
-/* 左上オーバーラップ：ドレス色（紺）× シャンパンゴールド細枠ネームプレート */
+/* 左上オーバーラップ：テーマ連動リッチアクセント×シャンパンゴールド細枠ネームプレート */
 .nameplate {
   position: absolute;
   top: -7px;
@@ -1029,22 +1089,24 @@ body {
   align-items: center;
   gap: 6px;
   height: 30px;
+  max-width: calc(100% - 116px);
   padding: 0 15px 0 12px;
   border-radius: var(--radius-pill);
-  background-color: #1F2E4E;
-  background-image: linear-gradient(135deg, #2D4069 0%, #1C2946 100%);
-  border: 1.5px solid var(--gold-bright);
+  background-color: var(--ui-accent-bg);
+  background-image: var(--ui-accent-grad);
+  border: 1.5px solid var(--ui-border-strong);
   box-shadow:
-    var(--shadow-nameplate),
-    inset 0 1px 0 rgba(255, 248, 232, 0.25);
+    var(--ui-shadow-nameplate),
+    inset 0 1px 0 rgba(255, 248, 232, 0.26);
   color: #FFFBF2;
-  transition: transform 0.2s ease, box-shadow 0.25s ease;
+  transition: transform 0.2s ease, box-shadow 0.3s ease, border-color 0.3s ease, background-color 0.3s ease;
 }
 
 .nameplate-gem {
   font-size: 0.62rem;
-  color: var(--gold-bright);
+  color: var(--ui-gold-accent);
   line-height: 1;
+  flex-shrink: 0;
 }
 
 .nameplate-text {
@@ -1054,6 +1116,7 @@ body {
   letter-spacing: 0.12em;
   line-height: 1;
   color: #FFFBF2;
+  white-space: nowrap;
 }
 
 .nameplate-status {
@@ -1061,43 +1124,46 @@ body {
   font-size: 0.66rem;
   font-weight: 600;
   letter-spacing: 0.04em;
-  color: var(--gold-bright);
+  color: var(--ui-gold-accent);
   padding-left: 6px;
   margin-left: 2px;
-  border-left: 1px solid rgba(229, 200, 145, 0.36);
+  border-left: 1px solid rgba(229, 200, 145, 0.38);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .nameplate-status[hidden] {
   display: none;
 }
 
-/* 昼・明るい系背景用：柔らかな半透明クリーム＋すりガラス（背景の光をほんのり通しつつ高視認性） */
+/* テーマ統一すりガラス メッセージウィンドウ（デフォルト：ディープネイビー） */
 .dialogue-card {
   position: relative;
   border-radius: 22px;
-  background-color: var(--dialogue-bg);
-  background-image: var(--glass-white);
-  color: #2B221E;
+  background-color: var(--ui-glass-bg);
+  background-image: var(--ui-glass-grad);
+  color: var(--ui-ink);
   backdrop-filter: blur(14px) saturate(140%);
   -webkit-backdrop-filter: blur(14px) saturate(140%);
-  border: 1.5px solid rgba(207, 169, 107, 0.68);
+  border: 1.5px solid var(--ui-border);
   box-shadow:
-    var(--shadow-dialogue),
-    inset 0 1px 0 rgba(255, 255, 255, 0.72),
-    inset 0 0 0 1px rgba(255, 252, 244, 0.35);
+    var(--ui-shadow-dialogue),
+    inset 0 1px 0 var(--ui-inner-top),
+    inset 0 0 0 1px var(--ui-inner-ring);
   padding: 24px 18px 16px;
   transition: background-color 0.35s ease, border-color 0.35s ease, box-shadow 0.35s ease, color 0.35s ease, padding 0.2s ease;
 }
 
 .dialogue-card.is-speaking {
-  border-color: #B98E4A;
+  border-color: var(--ui-border-strong);
   box-shadow:
-    0 16px 38px rgba(27, 39, 66, 0.24),
-    0 0 0 2px rgba(229, 200, 145, 0.42),
-    inset 0 1px 0 rgba(255, 255, 255, 0.78);
+    var(--ui-shadow-dialogue),
+    0 0 0 2px var(--ui-focus-ring),
+    inset 0 1px 0 var(--ui-inner-top);
 }
 
-/* 右上オーバーラップ：ネームプレートと同じ高さに配置し、1行目の文章と絶対に重ならない設計 */
+/* 右上オーバーラップ：ネームプレートと同じ高さの枠上辺に配置し、1行目の本文と絶対に重ならない設計 */
 .dialogue-toolbar {
   position: absolute;
   top: -7px;
@@ -1112,17 +1178,18 @@ body {
   height: 30px;
   padding: 0 12px;
   border-radius: var(--radius-pill);
-  border: 1.5px solid rgba(207, 169, 107, 0.72);
-  background-color: rgba(255, 252, 246, 0.88);
-  backdrop-filter: blur(12px) saturate(135%);
-  -webkit-backdrop-filter: blur(12px) saturate(135%);
-  color: #253659;
+  border: 1.5px solid var(--ui-border);
+  background-color: var(--ui-glass-bg);
+  background-image: var(--ui-glass-grad);
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  color: var(--ui-ink);
   font-family: var(--font-sans);
   font-size: 0.74rem;
   font-weight: 700;
   letter-spacing: 0.03em;
   cursor: pointer;
-  box-shadow: var(--shadow-float), inset 0 1px 0 rgba(255, 255, 255, 0.76);
+  box-shadow: var(--ui-shadow-float), inset 0 1px 0 var(--ui-inner-top);
   transition: background-color 0.3s ease, transform 0.14s ease, border-color 0.3s ease, color 0.3s ease, box-shadow 0.3s ease;
 }
 
@@ -1135,24 +1202,17 @@ body {
 }
 
 .replay-btn:hover:not(:disabled) {
-  background-color: rgba(255, 253, 248, 0.96);
-  border-color: var(--gold-main);
+  background-color: var(--ui-glass-hover);
+  border-color: var(--ui-border-strong);
 }
 
-.replay-btn.is-playing {
-  background-color: #1F2E4E;
-  background-image: linear-gradient(135deg, var(--navy-main) 0%, var(--navy-deep) 100%);
-  border-color: var(--gold-bright);
-  color: #FFFBF2;
-  box-shadow: var(--shadow-nameplate);
-}
-
+.replay-btn.is-playing,
 .replay-btn.is-needs-tap {
-  background-color: #1F2E4E;
-  background-image: linear-gradient(135deg, var(--navy-main) 0%, var(--navy-deep) 100%);
-  border-color: var(--gold-bright);
+  background-color: var(--ui-accent-bg);
+  background-image: var(--ui-accent-grad);
+  border-color: var(--ui-border-strong);
   color: #FFFBF2;
-  box-shadow: 0 5px 14px rgba(27, 39, 66, 0.30);
+  box-shadow: var(--ui-shadow-nameplate);
 }
 
 .replay-icon {
@@ -1183,8 +1243,8 @@ body {
   display: inline-block;
   width: 10px;
   height: 10px;
-  border: 2px solid rgba(37, 54, 89, 0.24);
-  border-top-color: var(--navy-main);
+  border: 2px solid rgba(246, 241, 231, 0.26);
+  border-top-color: var(--ui-gold-accent);
   border-radius: 50%;
   animation: spin 0.75s linear infinite;
 }
@@ -1195,7 +1255,7 @@ body {
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   scrollbar-width: thin;
-  scrollbar-color: rgba(207, 169, 107, 0.48) transparent;
+  scrollbar-color: rgba(218, 194, 146, 0.45) transparent;
   transition: max-height 0.22s ease;
 }
 
@@ -1203,19 +1263,19 @@ body {
   margin: 0;
   font-family: var(--font-serif);
   font-size: 0.99rem;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.78;
   letter-spacing: 0.025em;
-  color: #2B221E;
-  -webkit-text-fill-color: #2B221E;
+  color: var(--ui-ink);
+  -webkit-text-fill-color: var(--ui-ink);
   white-space: pre-wrap;
   word-break: break-word;
   transition: color 0.3s ease;
 }
 
 .dialogue-text.is-loading-text {
-  color: #544944;
-  -webkit-text-fill-color: #544944;
+  color: var(--ui-ink-loading);
+  -webkit-text-fill-color: var(--ui-ink-loading);
   font-weight: 500;
   font-style: italic;
 }
@@ -1226,7 +1286,7 @@ body {
   right: 12px;
   bottom: 7px;
   font-size: 0.56rem;
-  color: var(--gold-deep);
+  color: var(--ui-gold-accent);
   opacity: 0.85;
   pointer-events: none;
   animation: cursorPulse 2.4s ease-in-out infinite;
@@ -1237,7 +1297,7 @@ body {
   50%      { opacity: 0.95; transform: translateY(1.5px); }
 }
 
-/* Composer Bar（セリフ枠と統一した半透明すりガラス＋ゴールド細枠） */
+/* Composer Bar（セリフ枠と完全統一した半透明すりガラス＋ゴールド細枠） */
 .composer-bar {
   display: flex;
   align-items: flex-end;
@@ -1249,20 +1309,20 @@ body {
   min-width: 0;
   display: flex;
   align-items: center;
-  background-color: var(--dialogue-bg);
-  background-image: var(--glass-white);
+  background-color: var(--ui-glass-bg);
+  background-image: var(--ui-glass-grad);
   backdrop-filter: blur(14px) saturate(140%);
   -webkit-backdrop-filter: blur(14px) saturate(140%);
-  border: 1.5px solid rgba(207, 169, 107, 0.66);
+  border: 1.5px solid var(--ui-border);
   border-radius: 24px;
   padding: 6px 15px;
-  box-shadow: var(--shadow-float), inset 0 1px 0 rgba(255, 255, 255, 0.68);
+  box-shadow: var(--ui-shadow-float), inset 0 1px 0 var(--ui-inner-top);
   transition: background-color 0.35s ease, border-color 0.3s ease, box-shadow 0.3s ease;
 }
 
 .input-wrapper:focus-within {
-  border-color: var(--navy-main);
-  box-shadow: 0 0 0 3px rgba(37, 54, 89, 0.16), var(--shadow-float);
+  border-color: var(--ui-border-strong);
+  box-shadow: 0 0 0 3px var(--ui-focus-ring), var(--ui-shadow-float);
 }
 
 /* font-size: 16px prevents automatic zoom on iPhone Safari */
@@ -1272,9 +1332,9 @@ body {
   max-height: 92px;
   border: none;
   background-color: transparent;
-  color: #2B221E;
-  -webkit-text-fill-color: #2B221E;
-  caret-color: #253659;
+  color: var(--ui-ink);
+  -webkit-text-fill-color: var(--ui-ink);
+  caret-color: var(--ui-gold-accent);
   font-family: var(--font-sans);
   font-size: 16px;
   font-weight: 500;
@@ -1286,8 +1346,8 @@ body {
 }
 
 .message-input::placeholder {
-  color: #6B5E58;
-  -webkit-text-fill-color: #6B5E58;
+  color: var(--ui-ink-muted);
+  -webkit-text-fill-color: var(--ui-ink-muted);
   opacity: 1;
 }
 
@@ -1298,14 +1358,14 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border: 1.5px solid var(--gold-bright);
+  border: 1.5px solid var(--ui-border-strong);
   border-radius: 50%;
-  background-color: #203052;
-  background-image: linear-gradient(145deg, var(--navy-soft) 0%, var(--navy-deep) 100%);
+  background-color: var(--ui-accent-bg);
+  background-image: var(--ui-accent-grad);
   color: #FFFBF2;
   cursor: pointer;
-  box-shadow: 0 6px 16px rgba(24, 34, 58, 0.28);
-  transition: transform 0.15s ease, opacity 0.2s ease, filter 0.2s ease;
+  box-shadow: var(--ui-shadow-nameplate);
+  transition: transform 0.15s ease, opacity 0.2s ease, filter 0.2s ease, background-color 0.3s ease, border-color 0.3s ease;
 }
 
 .send-btn:hover:not(:disabled) {
@@ -1320,188 +1380,6 @@ body {
   opacity: 0.45;
   cursor: not-allowed;
   box-shadow: none;
-}
-
-/* ==========================================================================
-   夜・夕暮れ系背景（書斎 / ベッドルーム / バルコニー）アダプティブ配色
-   お姉様のドレスに合わせた深いダークネイビーの半透明すりガラス × クリーム白文字 × ゴールド細枠
-   ========================================================================== */
-.app-shell[data-situation="study"] .float-pill-btn,
-.app-shell[data-situation="study"] .float-circle-btn,
-.app-shell[data-situation="bedroom"] .float-pill-btn,
-.app-shell[data-situation="bedroom"] .float-circle-btn,
-.app-shell[data-situation="balcony"] .float-pill-btn,
-.app-shell[data-situation="balcony"] .float-circle-btn {
-  background-color: var(--night-float-bg);
-  background-image: var(--night-glass-grad);
-  border-color: var(--night-gold-border);
-  color: var(--night-ink);
-  box-shadow:
-    0 6px 18px rgba(8, 12, 24, 0.38),
-    inset 0 1px 0 rgba(255, 244, 220, 0.16);
-}
-
-.app-shell[data-situation="study"] .float-pill-btn:hover,
-.app-shell[data-situation="study"] .float-circle-btn:hover,
-.app-shell[data-situation="bedroom"] .float-pill-btn:hover,
-.app-shell[data-situation="bedroom"] .float-circle-btn:hover,
-.app-shell[data-situation="balcony"] .float-pill-btn:hover,
-.app-shell[data-situation="balcony"] .float-circle-btn:hover {
-  background-color: rgba(28, 37, 62, 0.86);
-  border-color: var(--gold-bright);
-}
-
-.app-shell[data-situation="study"] .pill-text,
-.app-shell[data-situation="bedroom"] .pill-text,
-.app-shell[data-situation="balcony"] .pill-text {
-  color: var(--night-ink);
-}
-
-.app-shell[data-situation="study"] .chevron-svg,
-.app-shell[data-situation="bedroom"] .chevron-svg,
-.app-shell[data-situation="balcony"] .chevron-svg {
-  color: var(--gold-bright);
-}
-
-.app-shell[data-situation="study"] .float-circle-btn:not(.is-voice-on),
-.app-shell[data-situation="bedroom"] .float-circle-btn:not(.is-voice-on),
-.app-shell[data-situation="balcony"] .float-circle-btn:not(.is-voice-on) {
-  color: rgba(248, 244, 236, 0.56);
-}
-
-.app-shell[data-situation="study"] .float-circle-btn.is-voice-on,
-.app-shell[data-situation="bedroom"] .float-circle-btn.is-voice-on,
-.app-shell[data-situation="balcony"] .float-circle-btn.is-voice-on {
-  background-color: rgba(34, 48, 82, 0.92);
-  background-image: linear-gradient(145deg, rgba(50, 69, 114, 0.94) 0%, rgba(25, 36, 62, 0.94) 100%);
-  border-color: var(--gold-bright);
-  color: #F6DFA8;
-}
-
-.app-shell[data-situation="study"] .nameplate,
-.app-shell[data-situation="bedroom"] .nameplate,
-.app-shell[data-situation="balcony"] .nameplate {
-  border-color: var(--gold-bright);
-  box-shadow:
-    0 6px 18px rgba(6, 10, 22, 0.48),
-    inset 0 1px 0 rgba(255, 248, 232, 0.28);
-}
-
-.app-shell[data-situation="study"] .dialogue-card,
-.app-shell[data-situation="bedroom"] .dialogue-card,
-.app-shell[data-situation="balcony"] .dialogue-card {
-  background-color: var(--night-glass-bg);
-  background-image: var(--night-glass-grad);
-  border-color: var(--night-gold-border);
-  color: var(--night-ink);
-  box-shadow:
-    0 16px 38px rgba(6, 10, 22, 0.46),
-    inset 0 1px 0 rgba(255, 244, 220, 0.16),
-    inset 0 0 0 1px rgba(255, 244, 220, 0.06);
-}
-
-.app-shell[data-situation="study"] .dialogue-card.is-speaking,
-.app-shell[data-situation="bedroom"] .dialogue-card.is-speaking,
-.app-shell[data-situation="balcony"] .dialogue-card.is-speaking {
-  border-color: var(--gold-bright);
-  box-shadow:
-    0 16px 40px rgba(6, 10, 22, 0.52),
-    0 0 0 2px rgba(229, 200, 145, 0.34),
-    inset 0 1px 0 rgba(255, 244, 220, 0.20);
-}
-
-.app-shell[data-situation="study"] .dialogue-text,
-.app-shell[data-situation="bedroom"] .dialogue-text,
-.app-shell[data-situation="balcony"] .dialogue-text {
-  color: var(--night-ink);
-  -webkit-text-fill-color: var(--night-ink);
-}
-
-.app-shell[data-situation="study"] .dialogue-text.is-loading-text,
-.app-shell[data-situation="bedroom"] .dialogue-text.is-loading-text,
-.app-shell[data-situation="balcony"] .dialogue-text.is-loading-text {
-  color: rgba(248, 244, 236, 0.78);
-  -webkit-text-fill-color: rgba(248, 244, 236, 0.78);
-}
-
-.app-shell[data-situation="study"] .dialogue-cursor,
-.app-shell[data-situation="bedroom"] .dialogue-cursor,
-.app-shell[data-situation="balcony"] .dialogue-cursor {
-  color: var(--gold-bright);
-}
-
-.app-shell[data-situation="study"] .replay-btn,
-.app-shell[data-situation="bedroom"] .replay-btn,
-.app-shell[data-situation="balcony"] .replay-btn {
-  background-color: rgba(20, 26, 44, 0.84);
-  background-image: var(--night-glass-grad);
-  border-color: var(--night-gold-border);
-  color: var(--night-ink);
-  box-shadow:
-    0 6px 16px rgba(6, 10, 22, 0.42),
-    inset 0 1px 0 rgba(255, 244, 220, 0.16);
-}
-
-.app-shell[data-situation="study"] .replay-btn:hover:not(:disabled),
-.app-shell[data-situation="bedroom"] .replay-btn:hover:not(:disabled),
-.app-shell[data-situation="balcony"] .replay-btn:hover:not(:disabled) {
-  background-color: rgba(30, 40, 68, 0.92);
-  border-color: var(--gold-bright);
-}
-
-.app-shell[data-situation="study"] .replay-btn.is-playing,
-.app-shell[data-situation="study"] .replay-btn.is-needs-tap,
-.app-shell[data-situation="bedroom"] .replay-btn.is-playing,
-.app-shell[data-situation="bedroom"] .replay-btn.is-needs-tap,
-.app-shell[data-situation="balcony"] .replay-btn.is-playing,
-.app-shell[data-situation="balcony"] .replay-btn.is-needs-tap {
-  background-color: rgba(42, 60, 102, 0.95);
-  background-image: linear-gradient(135deg, #354C7E 0%, #1F2E4E 100%);
-  border-color: var(--gold-bright);
-  color: #FFFBF2;
-}
-
-.app-shell[data-situation="study"] .replay-btn.is-loading .replay-spinner,
-.app-shell[data-situation="bedroom"] .replay-btn.is-loading .replay-spinner,
-.app-shell[data-situation="balcony"] .replay-btn.is-loading .replay-spinner {
-  border-color: rgba(248, 244, 236, 0.26);
-  border-top-color: var(--gold-bright);
-}
-
-.app-shell[data-situation="study"] .input-wrapper,
-.app-shell[data-situation="bedroom"] .input-wrapper,
-.app-shell[data-situation="balcony"] .input-wrapper {
-  background-color: var(--night-glass-bg);
-  background-image: var(--night-glass-grad);
-  border-color: var(--night-gold-border);
-  box-shadow:
-    0 8px 24px rgba(6, 10, 22, 0.38),
-    inset 0 1px 0 rgba(255, 244, 220, 0.14);
-}
-
-.app-shell[data-situation="study"] .input-wrapper:focus-within,
-.app-shell[data-situation="bedroom"] .input-wrapper:focus-within,
-.app-shell[data-situation="balcony"] .input-wrapper:focus-within {
-  border-color: var(--gold-bright);
-  box-shadow:
-    0 0 0 3px rgba(229, 200, 145, 0.22),
-    0 8px 24px rgba(6, 10, 22, 0.42);
-}
-
-.app-shell[data-situation="study"] .message-input,
-.app-shell[data-situation="bedroom"] .message-input,
-.app-shell[data-situation="balcony"] .message-input {
-  color: var(--night-ink);
-  -webkit-text-fill-color: var(--night-ink);
-  caret-color: var(--gold-bright);
-}
-
-.app-shell[data-situation="study"] .message-input::placeholder,
-.app-shell[data-situation="bedroom"] .message-input::placeholder,
-.app-shell[data-situation="balcony"] .message-input::placeholder {
-  color: var(--night-ink-muted);
-  -webkit-text-fill-color: var(--night-ink-muted);
-  opacity: 1;
 }
 
 /* ==========================================================================
@@ -1785,6 +1663,111 @@ body {
   font-weight: 700;
   color: var(--navy-main);
   margin-bottom: 6px;
+}
+
+/* UIカラーテーマ選択カード（ディープネイビー / アンティークモカ / ダスティラベンダー） */
+.theme-option-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.theme-option-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 8px 6px 9px;
+  border-radius: 15px;
+  border: 1.5px solid rgba(207, 169, 107, 0.36);
+  background-color: #FFFFFF;
+  color: #2B221E;
+  font-family: var(--font-sans);
+  text-align: center;
+  cursor: pointer;
+  box-shadow: 0 3px 10px rgba(24, 34, 58, 0.06);
+  transition: transform 0.14s ease, border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+}
+
+.theme-option-btn:active {
+  transform: scale(0.96);
+}
+
+.theme-option-btn.is-selected {
+  border-color: var(--navy-main);
+  background-color: #FFFDF8;
+  box-shadow: 0 0 0 2px rgba(207, 169, 107, 0.52), 0 6px 14px rgba(24, 34, 58, 0.12);
+}
+
+.theme-swatch {
+  position: relative;
+  width: 100%;
+  height: 44px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(218, 194, 146, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: inset 0 1px 0 rgba(255, 246, 226, 0.20);
+}
+
+.theme-swatch--navy {
+  background: linear-gradient(155deg, rgba(31, 42, 72, 0.96) 0%, rgba(18, 24, 42, 0.94) 100%);
+}
+
+.theme-swatch--mocha {
+  background: linear-gradient(155deg, rgba(84, 70, 60, 0.96) 0%, rgba(56, 45, 38, 0.94) 100%);
+}
+
+.theme-swatch--lavender {
+  background: linear-gradient(155deg, rgba(69, 59, 92, 0.96) 0%, rgba(44, 37, 60, 0.94) 100%);
+}
+
+.theme-swatch-sample {
+  font-family: var(--font-serif);
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: #F6F1E7;
+  letter-spacing: 0.04em;
+}
+
+.theme-swatch-check {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.62rem;
+  font-weight: 700;
+  color: #1B2742;
+  background-color: #E8CFA0;
+  opacity: 0;
+  transform: scale(0.7);
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+.theme-option-btn.is-selected .theme-swatch-check {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.theme-option-name {
+  font-family: var(--font-serif);
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.25;
+  color: #253659;
+  letter-spacing: -0.01em;
+}
+
+.theme-option-desc {
+  font-size: 0.62rem;
+  line-height: 1.25;
+  color: #6E625C;
 }
 
 .password-field {
