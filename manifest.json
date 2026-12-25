@@ -11,9 +11,9 @@
   "lang": "ja",
   "icons": [
     {
-      "src": "./oneesama.gif",
-      "sizes": "512x512",
-      "type": "image/gif",
+      "src": "./normal.png",
+      "sizes": "900x1200",
+      "type": "image/png",
       "purpose": "any"
     }
   ]

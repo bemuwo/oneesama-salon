@@ -1,6 +1,6 @@
 # お姉様 — AI音声会話ティーサロン
 
-iPhone の Safari（「ホーム画面に追加」の PWA 表示）で快適に使える、AIキャラクター「お姉様」との音声会話 Web アプリです。静的サイト（HTML / CSS / JavaScript）として GitHub Pages でそのまま動作します。
+iPhone の Safari（「ホーム画面に追加」の PWA 表示）で快適に使える、Live2D風の表情切り替え・口パク演出を備えた AI キャラクター「お姉様」との音声会話 Web アプリです。静的サイト（HTML / CSS / JavaScript）として GitHub Pages でそのまま動作します。
 
 ## 使い方
 
@@ -12,6 +12,12 @@ iPhone の Safari（「ホーム画面に追加」の PWA 表示）で快適に�
    - **テキスト生成モデル名**（初期値: `gemini-3.8-flash`）
    - **TTSモデル名**（初期値: `gemini-3.8-flash-tts`）
 
-## キャラクター画像（`oneesama.gif`）の差し替え
+## 立ち絵ファイル構成
 
-リポジトリ直下の `oneesama.gif` をお好みのキャラクター画像に置き換えてコミット＆プッシュするだけで反映されます。
+スマホ回線でも高速に表示できるよう、5種類の透過立ち絵を最適化済みの WebP（主表示）と小文字 PNG（フォールバック／アイコン用）で配置しています。
+
+- `normal.webp` / `normal.png`（通常）
+- `happy.webp` / `happy.png`（嬉しい）
+- `shy.webp` / `shy.png`（照れ）
+- `surprised.webp` / `surprised.png`（驚き）
+- `talk.webp` / `talk.png`（`normal` 時の口パク演出用）

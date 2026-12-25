@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>お姉様 — AI音声会話ティーサロン</title>
-  <meta name="description" content="優雅で優しいケモ耳のお姉様と、Gemini APIによる音声付き会話を楽しめるiPhone向けWebアプリです。">
+  <meta name="description" content="優雅で優しいケモ耳のお姉様と、表情変化と音声付きで会話を楽しめるiPhone向けAIコンパニオンWebアプリです。">
 
   <!-- iPhone Safari PWA ("ホーム画面に追加") 対応 -->
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -15,23 +15,104 @@
   <meta name="format-detection" content="telephone=no">
 
   <link rel="manifest" href="./manifest.json">
-  <link rel="apple-touch-icon" href="./oneesama.gif?v=3">
+  <link rel="apple-touch-icon" href="./normal.png">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23FAF2E6'/%3E%3Ccircle cx='32' cy='32' r='22' fill='%23A45D66' opacity='0.18'/%3E%3Ctext x='32' y='41' text-anchor='middle' font-size='28' font-family='serif' fill='%23A45D66'%3E%E5%A7%89%3C/text%3E%3C/svg%3E">
+
+  <!-- 立ち絵の先行読み込み（初回表示の高速化） -->
+  <link rel="preload" as="image" href="./normal.webp" type="image/webp">
 
   <!-- Google Fonts: 上品な明朝体 + 読みやすい丸ゴシック -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;600;700&family=Zen+Maru+Gothic:wght@400;500;700&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./styles.css?v=3">
 </head>
 <body>
   <div class="salon-backdrop" aria-hidden="true"></div>
 
   <div class="app-shell" id="app-shell">
-    <!-- 背景の柔らかい陽光エフェクト -->
-    <div class="ambient-glow ambient-glow--top" aria-hidden="true"></div>
-    <div class="ambient-glow ambient-glow--center" aria-hidden="true"></div>
+    <!-- ティーサロンの温かな陽光＆パーティクル演出 -->
+    <div class="salon-atmosphere" aria-hidden="true">
+      <div class="sunbeam sunbeam--primary"></div>
+      <div class="sunbeam sunbeam--secondary"></div>
+      <div class="ambient-glow ambient-glow--top"></div>
+      <div class="ambient-glow ambient-glow--center"></div>
+      <div class="salon-particles">
+        <span class="particle p1"></span>
+        <span class="particle p2"></span>
+        <span class="particle p3"></span>
+        <span class="particle p4"></span>
+        <span class="particle p5"></span>
+        <span class="particle p6"></span>
+        <span class="particle p7"></span>
+        <span class="particle p8"></span>
+        <span class="particle p9"></span>
+        <span class="particle p10"></span>
+        <span class="particle p11"></span>
+        <span class="particle p12"></span>
+      </div>
+    </div>
+
+    <!-- 全画面フレームレス立ち絵レイヤー（下部メッセージ枠の後ろへ自然になじむ構成） -->
+    <main class="stage" id="character-stage" aria-label="お姉様の立ち絵">
+      <div class="character-container" id="character-container">
+        <div class="character-aura" aria-hidden="true"></div>
+        <div class="sprite-rig" id="sprite-rig">
+          <div class="sprite-stack" id="sprite-stack">
+            <img
+              class="sprite-layer is-active"
+              data-emotion="normal"
+              src="./normal.webp"
+              data-fallback="./normal.png"
+              alt="優雅に微笑むケモ耳のお姉様"
+              decoding="async"
+              fetchpriority="high"
+            >
+            <img
+              class="sprite-layer"
+              data-emotion="happy"
+              src="./happy.webp"
+              data-fallback="./happy.png"
+              alt="嬉しそうに微笑むお姉様"
+              decoding="async"
+            >
+            <img
+              class="sprite-layer"
+              data-emotion="shy"
+              src="./shy.webp"
+              data-fallback="./shy.png"
+              alt="少し照れているお姉様"
+              decoding="async"
+            >
+            <img
+              class="sprite-layer"
+              data-emotion="surprised"
+              src="./surprised.webp"
+              data-fallback="./surprised.png"
+              alt="驚いているお姉様"
+              decoding="async"
+            >
+            <img
+              class="sprite-layer sprite-layer--talk"
+              data-emotion="talk"
+              src="./talk.webp"
+              data-fallback="./talk.png"
+              alt="お話ししているお姉様"
+              decoding="async"
+            >
+          </div>
+        </div>
+        <div class="character-fallback" id="character-fallback" hidden>
+          <div class="fallback-emblem" aria-hidden="true">✿</div>
+          <p class="fallback-title">立ち絵画像が見つかりません</p>
+          <p class="fallback-desc">同じフォルダに <code>normal.png</code> を配置してください。</p>
+        </div>
+      </div>
+    </main>
+
+    <!-- 立ち絵下部とUIを自然になじませる繊細なヴェール -->
+    <div class="stage-bottom-veil" aria-hidden="true"></div>
 
     <!-- ヘッダー（左上：名前と状態 / 右上：音声ON/OFF・設定） -->
     <header class="top-bar">
@@ -77,27 +158,6 @@
         </button>
       </div>
     </header>
-
-    <!-- 中央ステージ：キャラクター表示 -->
-    <main class="stage" id="character-stage">
-      <div class="character-container" id="character-container">
-        <div class="character-aura" aria-hidden="true"></div>
-        <div class="character-frame">
-          <img
-            id="character-image"
-            src="./oneesama.gif?v=3"
-            alt="優雅に微笑むケモ耳のお姉様"
-            class="character-img"
-            decoding="async"
-          >
-          <div class="character-fallback" id="character-fallback" hidden>
-            <div class="fallback-emblem" aria-hidden="true">✿</div>
-            <p class="fallback-title">oneesama.gif が見つかりません</p>
-            <p class="fallback-desc">同じフォルダに <code>oneesama.gif</code> を配置してください。</p>
-          </div>
-        </div>
-      </div>
-    </main>
 
     <!-- 下部エリア：エラー表示 + メッセージ枠 + 入力欄 -->
     <section class="bottom-dock" aria-label="会話エリア">
@@ -333,6 +393,6 @@
   <!-- iOS Safariフォールバック用オーディオ要素 -->
   <audio id="fallback-audio" playsinline preload="auto" hidden></audio>
 
-  <script src="./app.js?v=2"></script>
+  <script src="./app.js?v=3"></script>
 </body>
 </html>

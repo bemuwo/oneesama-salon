@@ -17,8 +17,11 @@
     voiceEnabled: true,
   };
 
+  const VALID_EMOTIONS = ['normal', 'happy', 'shy', 'surprised'];
+
   const SYSTEM_PROMPT =
-    'あなたはユーザーを『お嬢様』と呼び、優雅で優しく、ときに可愛らしく甘やかしてくれるケモ耳のお姉様です。上品なお嬢様口調（〜ですわ、〜ますのよ、ふふっ等）で、2〜4文程度のテンポよく聞き心地のよい長さで返答してください。';
+    'あなたはユーザーを『お嬢様』と呼び、優雅で優しく、ときに可愛らしく甘やかしてくれるケモ耳のお姉様です。上品なお嬢様口調（〜ですわ、〜ますのよ、ふふっ等）で、2〜4文程度のテンポよく聞き心地のよい長さで返答してください。\n' +
+    '返答の冒頭には必ず、そのセリフの感情に最も合う感情タグを [normal], [happy], [shy], [surprised] の中から1つだけ付けてください（例: [happy] ふふっ、お嬢様、素敵ですわね。）。感情タグは冒頭の1つだけとし、セリフの途中や末尾には付けないでください。';
 
   const WELCOME_WITH_KEY =
     'ごきげんよう、お嬢様。今日もこちらでお待ちしておりましたわ。どうぞ、何でもお話しくださいませ。';
@@ -40,7 +43,9 @@
     settingsBadgeDot: document.getElementById('settings-badge-dot'),
 
     characterContainer: document.getElementById('character-container'),
-    characterImage: document.getElementById('character-image'),
+    spriteRig: document.getElementById('sprite-rig'),
+    spriteStack: document.getElementById('sprite-stack'),
+    spriteLayers: Array.from(document.querySelectorAll('.sprite-layer')),
     characterFallback: document.getElementById('character-fallback'),
 
     errorBanner: document.getElementById('error-banner'),
@@ -87,6 +92,7 @@
   const state = {
     settings: loadSettings(),
     history: loadHistory(),
+    currentEmotion: 'normal',
     isGeneratingText: false,
     isGeneratingAudio: false,
     isSpeaking: false,
@@ -156,6 +162,10 @@
             typeof item.text === 'string' &&
             item.text.trim().length > 0
         )
+        .map((item) => ({
+          ...item,
+          emotion: VALID_EMOTIONS.includes(item.emotion) ? item.emotion : 'normal',
+        }))
         .slice(-MAX_STORED_HISTORY);
     } catch {
       return [];
@@ -177,14 +187,48 @@
   }
 
   /* ==========================================================================
-     iOS Safari Friendly Audio Engine (Web Audio API + HTMLAudioElement Fallback)
+     Emotion Tag Parsing (画面表示・TTSにはタグを一切含めない)
+     ========================================================================== */
+  function parseEmotionAndText(rawText) {
+    const source = typeof rawText === 'string' ? rawText.trim() : '';
+    let emotion = 'normal';
+
+    // 先頭の [normal] / [happy] / [shy] / [surprised]（全角括弧含む）を抽出
+    const leadingTagRegex = /^\s*[\[\［]\s*(normal|happy|shy|surprised)\s*[\]\］]\s*/i;
+    const match = source.match(leadingTagRegex);
+    let cleaned = source;
+
+    if (match) {
+      const detected = match[1].toLowerCase();
+      if (VALID_EMOTIONS.includes(detected)) {
+        emotion = detected;
+      }
+      cleaned = source.slice(match[0].length);
+    }
+
+    // 万が一セリフ途中や末尾に混入した感情タグも安全に除去
+    cleaned = cleaned
+      .replace(/[\[\［]\s*(?:normal|happy|shy|surprised)\s*[\]\］]\s*/gi, '')
+      .trim();
+
+    return {
+      emotion,
+      cleanText: cleaned || source,
+    };
+  }
+
+  /* ==========================================================================
+     iOS Safari Friendly Audio Engine (Web Audio API + AnalyserNode + Fallback)
      ========================================================================== */
   const audioEngine = (() => {
     let audioCtx = null;
     let activeSource = null;
+    let activeAnalyser = null;
+    let analyserData = null;
     let activeObjectUrl = null;
     let onStateChange = null;
     let activeMessageId = null;
+    let usingWebAudio = false;
 
     function getOrCreateContext() {
       if (!audioCtx) {
@@ -230,6 +274,18 @@
         activeSource = null;
       }
 
+      if (activeAnalyser) {
+        try {
+          activeAnalyser.disconnect();
+        } catch {
+          // ignore
+        }
+        activeAnalyser = null;
+        analyserData = null;
+      }
+
+      usingWebAudio = false;
+
       if (el.fallbackAudio && !el.fallbackAudio.paused) {
         try {
           el.fallbackAudio.pause();
@@ -259,6 +315,23 @@
       return activeMessageId;
     }
 
+    /**
+     * Web Audio API再生中のリアルタイム音圧（0.0〜1.0）を取得（自然な口パク用）
+     * HTMLAudioElementフォールバック時は null を返す
+     */
+    function getRealtimeVolume() {
+      if (!usingWebAudio || !activeAnalyser || !analyserData) {
+        return null;
+      }
+      activeAnalyser.getByteTimeDomainData(analyserData);
+      let sumSquares = 0;
+      for (let i = 0; i < analyserData.length; i += 1) {
+        const normalized = (analyserData[i] - 128) / 128;
+        sumSquares += normalized * normalized;
+      }
+      return Math.sqrt(sumSquares / analyserData.length);
+    }
+
     async function play(bytes, mimeType, messageId) {
       stop();
 
@@ -280,21 +353,27 @@
             const audioBuffer = await decodeAudioBufferCompat(ctx, copy);
             const source = ctx.createBufferSource();
             source.buffer = audioBuffer;
-            source.connect(ctx.destination);
+
+            const analyser = ctx.createAnalyser();
+            analyser.fftSize = 256;
+            analyser.smoothingTimeConstant = 0.35;
+
+            source.connect(analyser);
+            analyser.connect(ctx.destination);
 
             activeSource = source;
+            activeAnalyser = analyser;
+            analyserData = new Uint8Array(analyser.fftSize);
+            usingWebAudio = true;
             activeMessageId = messageId;
+
             if (onStateChange) {
               onStateChange({ playing: true, messageId });
             }
 
             source.onended = () => {
               if (activeSource === source) {
-                activeSource = null;
-                activeMessageId = null;
-                if (onStateChange) {
-                  onStateChange({ playing: false, messageId: null });
-                }
+                stop();
               }
             };
 
@@ -321,6 +400,7 @@
         };
 
         await el.fallbackAudio.play();
+        usingWebAudio = false;
         activeMessageId = messageId;
         if (onStateChange) {
           onStateChange({ playing: true, messageId });
@@ -344,6 +424,7 @@
       stop,
       setListener,
       getActiveMessageId,
+      getRealtimeVolume,
     };
   })();
 
@@ -355,6 +436,232 @@
       }
     });
   }
+
+  /* ==========================================================================
+     Live2D-Style Sprite Controller (Preload, Zero-Flicker Crossfade & Lip-Sync)
+     ========================================================================== */
+  const spriteController = (() => {
+    const layerMap = new Map();
+    const available = new Set();
+    let activeEmotion = 'normal';
+    let crossfadeTimer = null;
+    let reactTimer = null;
+    let lipSyncTimer = null;
+    let lipSyncActive = false;
+    let mouthOpen = false;
+    let lastMouthToggleAt = 0;
+
+    function init() {
+      el.spriteLayers.forEach((img) => {
+        const key = img.dataset.emotion;
+        if (!key) return;
+        layerMap.set(key, img);
+
+        const markLoaded = () => {
+          available.add(key);
+          if (key === 'normal') {
+            el.characterFallback.hidden = true;
+          }
+        };
+
+        img.addEventListener('load', markLoaded);
+        img.addEventListener('error', () => {
+          const fallbackSrc = img.dataset.fallback;
+          if (fallbackSrc && img.dataset.fallbackTried !== '1') {
+            img.dataset.fallbackTried = '1';
+            img.src = fallbackSrc;
+            return;
+          }
+          available.delete(key);
+          if (key === 'normal') {
+            el.characterFallback.hidden = false;
+          }
+        });
+
+        if (img.complete && img.naturalWidth > 0) {
+          markLoaded();
+        }
+      });
+
+      preloadAll();
+    }
+
+    /**
+     * 切り替え時のチラつきを防ぐため、起動時に全立ち絵をプリロード＆デコード
+     */
+    function preloadAll() {
+      layerMap.forEach((img, key) => {
+        if (typeof img.decode === 'function') {
+          img
+            .decode()
+            .then(() => {
+              if (img.naturalWidth > 0) {
+                available.add(key);
+              }
+            })
+            .catch(() => {
+              // onerror側でPNGフォールバックを処理
+            });
+        }
+      });
+    }
+
+    function hasSprite(key) {
+      const img = layerMap.get(key);
+      return Boolean(
+        available.has(key) || (img && img.complete && img.naturalWidth > 0)
+      );
+    }
+
+    function setMouthOpen(open) {
+      const talkLayer = layerMap.get('talk');
+      if (!talkLayer) return;
+      if (mouthOpen === open) return;
+      mouthOpen = open;
+      talkLayer.classList.toggle('is-mouth-open', open);
+    }
+
+    function stopLipSync() {
+      lipSyncActive = false;
+      if (lipSyncTimer) {
+        clearTimeout(lipSyncTimer);
+        lipSyncTimer = null;
+      }
+      setMouthOpen(false);
+      el.characterContainer.classList.remove('is-speaking-sway');
+    }
+
+    /**
+     * 音声再生中の演出:
+     * - normal かつ talk.png がある場合: 音圧連動（または自然なリズム）で normal ↔ talk の口パク
+     * - それ以外の表情（happy / shy / surprised）または talk がない場合: 控えめにふわっと揺れる演出
+     */
+    function startSpeaking(emotion) {
+      stopLipSync();
+
+      const useLipSync = emotion === 'normal' && hasSprite('talk');
+      if (!useLipSync) {
+        el.characterContainer.classList.add('is-speaking-sway');
+        return;
+      }
+
+      lipSyncActive = true;
+      lastMouthToggleAt = 0;
+
+      const tick = () => {
+        if (!lipSyncActive) return;
+
+        const now = performance.now();
+        const rms = audioEngine.getRealtimeVolume();
+
+        if (rms !== null) {
+          // Web Audio APIのリアルタイム音量で口パク（自然なヒステリシス付き）
+          const openThreshold = 0.022;
+          const closeThreshold = 0.013;
+          const minHoldMs = 85;
+
+          if (!mouthOpen && rms > openThreshold && now - lastMouthToggleAt >= minHoldMs) {
+            setMouthOpen(true);
+            lastMouthToggleAt = now;
+          } else if (mouthOpen && rms < closeThreshold && now - lastMouthToggleAt >= minHoldMs) {
+            setMouthOpen(false);
+            lastMouthToggleAt = now;
+          } else if (mouthOpen && now - lastMouthToggleAt > 260) {
+            // 連続発声中も単調に開きっぱなしにならないよう一瞬閉じるリズムを入れる
+            setMouthOpen(false);
+            lastMouthToggleAt = now;
+          }
+
+          lipSyncTimer = setTimeout(tick, 65);
+        } else {
+          // HTMLAudioElementフォールバック時は自然な発話リズムで切り替え
+          const nextOpen = !mouthOpen;
+          setMouthOpen(nextOpen);
+          const delay = nextOpen
+            ? 145 + Math.floor(Math.random() * 115)
+            : 95 + Math.floor(Math.random() * 110);
+          lipSyncTimer = setTimeout(tick, delay);
+        }
+      };
+
+      tick();
+    }
+
+    /**
+     * 感情に応じた立ち絵の滑らかなクロスフェード切り替え
+     */
+    function setEmotion(emotion, { react = false } = {}) {
+      const targetKey = VALID_EMOTIONS.includes(emotion) && hasSprite(emotion) ? emotion : 'normal';
+      state.currentEmotion = targetKey;
+
+      if (targetKey === activeEmotion) {
+        if (react && targetKey !== 'normal') {
+          triggerReactAnimation();
+        }
+        return;
+      }
+
+      const prevLayer = layerMap.get(activeEmotion);
+      const nextLayer = layerMap.get(targetKey);
+      if (!nextLayer) return;
+
+      // 口パク表示が残っていれば閉じる
+      setMouthOpen(false);
+
+      if (crossfadeTimer) {
+        clearTimeout(crossfadeTimer);
+        crossfadeTimer = null;
+      }
+
+      layerMap.forEach((layer, key) => {
+        if (key === 'talk') return;
+        layer.classList.remove('is-previous');
+        if (layer !== prevLayer && layer !== nextLayer) {
+          layer.classList.remove('is-active');
+        }
+      });
+
+      // 前の表情を背面に保持したまま新しい表情をフェードイン（透け・チラつき防止）
+      if (prevLayer) {
+        prevLayer.classList.remove('is-active');
+        prevLayer.classList.add('is-previous');
+      }
+
+      nextLayer.classList.add('is-active');
+      activeEmotion = targetKey;
+
+      if (react) {
+        triggerReactAnimation();
+      }
+
+      crossfadeTimer = setTimeout(() => {
+        if (prevLayer && prevLayer !== layerMap.get(activeEmotion)) {
+          prevLayer.classList.remove('is-previous');
+        }
+        crossfadeTimer = null;
+      }, 390);
+    }
+
+    function triggerReactAnimation() {
+      if (!el.spriteStack) return;
+      el.spriteStack.classList.remove('is-reacting');
+      if (reactTimer) clearTimeout(reactTimer);
+      // reflow to restart subtle micro-reaction
+      void el.spriteStack.offsetWidth;
+      el.spriteStack.classList.add('is-reacting');
+      reactTimer = setTimeout(() => {
+        el.spriteStack.classList.remove('is-reacting');
+        reactTimer = null;
+      }, 440);
+    }
+
+    return {
+      init,
+      setEmotion,
+      startSpeaking,
+      stopLipSync,
+    };
+  })();
 
   /* ==========================================================================
      Base64 & WAV Utilities
@@ -640,7 +947,7 @@
     const candidate = data.candidates && data.candidates[0];
     const finishReason = candidate?.finishReason;
     const parts = Array.isArray(candidate?.content?.parts) ? candidate.content.parts : [];
-    const replyText = parts
+    const rawReply = parts
       .filter((part) => part && typeof part.text === 'string' && part.thought !== true)
       .map((part) => part.text)
       .join('')
@@ -651,11 +958,11 @@
         model: textModel,
         finishReason,
         usageMetadata: data.usageMetadata || null,
-        replyLength: replyText.length,
+        replyLength: rawReply.length,
       });
     }
 
-    if (!replyText) {
+    if (!rawReply) {
       const reason = finishReason || 'EMPTY_RESPONSE';
       throw new ApiError('返答テキストが空でした', {
         status: 200,
@@ -664,7 +971,7 @@
       });
     }
 
-    return replyText;
+    return parseEmotionAndText(rawReply);
   }
 
   function isLegacyTtsModel(modelName) {
@@ -910,6 +1217,7 @@
         const msg = state.history[i];
         state.latestAssistantMessageId = msg.id;
         setDialogueText(msg.text);
+        spriteController.setEmotion(msg.emotion || 'normal');
         if (state.audioCache.has(msg.id)) {
           setReplayButtonState(
             audioEngine.getActiveMessageId() === msg.id ? 'playing' : 'ready'
@@ -924,6 +1232,7 @@
     }
 
     state.latestAssistantMessageId = null;
+    spriteController.setEmotion('normal');
     setDialogueText(
       state.settings.apiKey.trim() ? WELCOME_WITH_KEY : WELCOME_NO_KEY
     );
@@ -978,8 +1287,12 @@
   /* ==========================================================================
      Audio Synthesis & Playback Flow
      ========================================================================== */
-  async function speakMessage(messageId, text, { forceSynthesize = false } = {}) {
+  async function speakMessage(messageId, text, { emotion = null, forceSynthesize = false } = {}) {
     if (!text) return;
+
+    if (emotion) {
+      spriteController.setEmotion(emotion);
+    }
 
     const cached = !forceSynthesize ? state.audioCache.get(messageId) : null;
     if (cached) {
@@ -1045,7 +1358,7 @@
           onClick: () => {
             audioEngine.unlock();
             hideError();
-            speakMessage(messageId, text, { forceSynthesize: true });
+            speakMessage(messageId, text, { emotion, forceSynthesize: true });
           },
         };
       }
@@ -1101,12 +1414,13 @@
     updateVisualStatus();
 
     try {
-      const replyText = await generateReplyText(state.history);
+      const { emotion, cleanText } = await generateReplyText(state.history);
 
       const assistantMessage = {
         id: createMessageId(),
         role: 'model',
-        text: replyText,
+        text: cleanText,
+        emotion,
         createdAt: Date.now(),
       };
       state.history.push(assistantMessage);
@@ -1115,11 +1429,14 @@
 
       state.latestAssistantMessageId = assistantMessage.id;
       state.isGeneratingText = false;
-      setDialogueText(replyText);
+
+      // 感情タグに応じた立ち絵へ滑らかにクロスフェード
+      spriteController.setEmotion(emotion, { react: true });
+      setDialogueText(cleanText);
       updateVisualStatus();
 
       if (state.settings.voiceEnabled) {
-        await speakMessage(assistantMessage.id, replyText);
+        await speakMessage(assistantMessage.id, cleanText, { emotion });
       } else {
         setReplayButtonState('generate');
       }
@@ -1244,7 +1561,7 @@
             audioEngine.stop();
           } else {
             hideError();
-            speakMessage(msg.id, msg.text);
+            speakMessage(msg.id, msg.text, { emotion: msg.emotion || 'normal' });
           }
         });
         meta.appendChild(replay);
@@ -1345,19 +1662,19 @@
      Event Listeners & Initialization
      ========================================================================== */
   function bindEvents() {
-    // キャラクター画像のフォールバック監視
-    el.characterImage.addEventListener('error', () => {
-      el.characterImage.hidden = true;
-      el.characterFallback.hidden = false;
-    });
-    el.characterImage.addEventListener('load', () => {
-      el.characterImage.hidden = false;
-      el.characterFallback.hidden = true;
-    });
-
-    // Audio状態変化をUIへ反映
+    // Audio状態変化をUI・立ち絵（口パク／お喋り揺れ）へ反映
     audioEngine.setListener(({ playing, messageId }) => {
       state.isSpeaking = playing;
+
+      if (playing) {
+        const playingMsg = state.history.find((m) => m.id === messageId);
+        const emotion = playingMsg?.emotion || state.currentEmotion || 'normal';
+        spriteController.setEmotion(emotion);
+        spriteController.startSpeaking(emotion);
+      } else {
+        spriteController.stopLipSync();
+      }
+
       updateVisualStatus();
 
       if (state.latestAssistantMessageId) {
@@ -1405,7 +1722,7 @@
       const targetMsg = state.history.find((m) => m.id === msgId);
       if (targetMsg) {
         hideError();
-        speakMessage(msgId, targetMsg.text);
+        speakMessage(msgId, targetMsg.text, { emotion: targetMsg.emotion || 'normal' });
       }
     });
 
@@ -1470,6 +1787,7 @@
 
   function init() {
     setupVisualViewportSync();
+    spriteController.init();
     bindEvents();
     updateVoiceToggleUI();
     updateSettingsBadge();
