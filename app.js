@@ -1,0 +1,1434 @@
+(() => {
+  'use strict';
+
+  /* ==========================================================================
+     Constants & Defaults (APIキーはコード内に一切保持しない)
+     ========================================================================== */
+  const STORAGE_KEYS = {
+    SETTINGS: 'oneesama_settings_v1',
+    HISTORY: 'oneesama_history_v1',
+  };
+
+  const DEFAULT_SETTINGS = {
+    apiKey: '',
+    voiceId: 'voice_zft2wce1b7en',
+    textModel: 'gemini-3.8-flash',
+    ttsModel: 'gemini-3.8-flash-tts',
+    voiceEnabled: true,
+  };
+
+  const SYSTEM_PROMPT =
+    'あなたはユーザーを『お嬢様』と呼び、優雅で優しく、ときに可愛らしく甘やかしてくれるケモ耳のお姉様です。上品なお嬢様口調（〜ですわ、〜ますのよ、ふふっ等）で、2〜4文程度のテンポよく聞き心地のよい長さで返答してください。';
+
+  const WELCOME_WITH_KEY =
+    'ごきげんよう、お嬢様。今日もこちらでお待ちしておりましたわ。どうぞ、何でもお話しくださいませ。';
+
+  const WELCOME_NO_KEY =
+    'ごきげんよう、お嬢様。まずは右上の歯車ボタンからGemini APIキーを設定してくださいませ。準備が整いましたら、たくさんお話ししましょうね。';
+
+  const MAX_CONTEXT_TURNS = 20;
+  const MAX_STORED_HISTORY = 100;
+
+  /* ==========================================================================
+     DOM Elements
+     ========================================================================== */
+  const el = {
+    statusPill: document.getElementById('status-pill'),
+    voiceToggleBtn: document.getElementById('voice-toggle-btn'),
+    voiceToggleLabel: document.getElementById('voice-toggle-label'),
+    settingsBtn: document.getElementById('settings-btn'),
+    settingsBadgeDot: document.getElementById('settings-badge-dot'),
+
+    characterContainer: document.getElementById('character-container'),
+    characterImage: document.getElementById('character-image'),
+    characterFallback: document.getElementById('character-fallback'),
+
+    errorBanner: document.getElementById('error-banner'),
+    errorTitle: document.getElementById('error-title'),
+    errorDetail: document.getElementById('error-detail'),
+    errorActionBtn: document.getElementById('error-action-btn'),
+    errorCloseBtn: document.getElementById('error-close-btn'),
+
+    dialogueCard: document.getElementById('dialogue-card'),
+    dialogueBody: document.getElementById('dialogue-body'),
+    dialogueText: document.getElementById('dialogue-text'),
+    replayBtn: document.getElementById('replay-btn'),
+    replayBtnLabel: document.getElementById('replay-btn-label'),
+
+    composerForm: document.getElementById('composer-form'),
+    historyBtn: document.getElementById('history-btn'),
+    historyCount: document.getElementById('history-count'),
+    messageInput: document.getElementById('message-input'),
+    sendBtn: document.getElementById('send-btn'),
+
+    settingsModal: document.getElementById('settings-modal'),
+    settingsCloseBtn: document.getElementById('settings-close-btn'),
+    settingsCancelBtn: document.getElementById('settings-cancel-btn'),
+    settingsForm: document.getElementById('settings-form'),
+    settingApiKey: document.getElementById('setting-api-key'),
+    toggleApiKeyBtn: document.getElementById('toggle-api-key-btn'),
+    settingVoiceId: document.getElementById('setting-voice-id'),
+    settingTextModel: document.getElementById('setting-text-model'),
+    settingTtsModel: document.getElementById('setting-tts-model'),
+    resetDefaultsBtn: document.getElementById('reset-defaults-btn'),
+
+    historyModal: document.getElementById('history-modal'),
+    historyCloseBtn: document.getElementById('history-close-btn'),
+    clearHistoryBtn: document.getElementById('clear-history-btn'),
+    historyList: document.getElementById('history-list'),
+
+    toast: document.getElementById('toast'),
+    fallbackAudio: document.getElementById('fallback-audio'),
+  };
+
+  /* ==========================================================================
+     App State
+     ========================================================================== */
+  const state = {
+    settings: loadSettings(),
+    history: loadHistory(),
+    isGeneratingText: false,
+    isGeneratingAudio: false,
+    isSpeaking: false,
+    latestAssistantMessageId: null,
+    audioCache: new Map(), // messageId -> { bytes: Uint8Array, mimeType: string }
+    pendingClearConfirm: false,
+    clearConfirmTimer: null,
+    toastTimer: null,
+    errorActionHandler: null,
+  };
+
+  /* ==========================================================================
+     Storage Helpers
+     ========================================================================== */
+  function loadSettings() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEYS.SETTINGS);
+      if (!raw) return { ...DEFAULT_SETTINGS };
+      const parsed = JSON.parse(raw);
+      return {
+        apiKey: typeof parsed.apiKey === 'string' ? parsed.apiKey : '',
+        voiceId:
+          typeof parsed.voiceId === 'string' && parsed.voiceId.trim()
+            ? parsed.voiceId.trim()
+            : DEFAULT_SETTINGS.voiceId,
+        textModel:
+          typeof parsed.textModel === 'string' && parsed.textModel.trim()
+            ? parsed.textModel.trim()
+            : DEFAULT_SETTINGS.textModel,
+        ttsModel:
+          typeof parsed.ttsModel === 'string' && parsed.ttsModel.trim()
+            ? parsed.ttsModel.trim()
+            : DEFAULT_SETTINGS.ttsModel,
+        voiceEnabled:
+          typeof parsed.voiceEnabled === 'boolean'
+            ? parsed.voiceEnabled
+            : DEFAULT_SETTINGS.voiceEnabled,
+      };
+    } catch {
+      return { ...DEFAULT_SETTINGS };
+    }
+  }
+
+  function saveSettings(nextSettings) {
+    state.settings = { ...nextSettings };
+    try {
+      localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(state.settings));
+    } catch (err) {
+      showError(
+        '設定の保存に失敗しました',
+        `ブラウザのストレージに書き込めませんでした（${err?.message || 'Storage error'}）。プライベートブラウズ等をご確認ください。`
+      );
+    }
+  }
+
+  function loadHistory() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEYS.HISTORY);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed)) return [];
+      return parsed
+        .filter(
+          (item) =>
+            item &&
+            (item.role === 'user' || item.role === 'model') &&
+            typeof item.text === 'string' &&
+            item.text.trim().length > 0
+        )
+        .slice(-MAX_STORED_HISTORY);
+    } catch {
+      return [];
+    }
+  }
+
+  function saveHistory() {
+    try {
+      const trimmed = state.history.slice(-MAX_STORED_HISTORY);
+      state.history = trimmed;
+      localStorage.setItem(STORAGE_KEYS.HISTORY, JSON.stringify(trimmed));
+    } catch {
+      // 容量制限などで保存できなくても会話自体は継続させる
+    }
+  }
+
+  function createMessageId() {
+    return `msg_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  }
+
+  /* ==========================================================================
+     iOS Safari Friendly Audio Engine (Web Audio API + HTMLAudioElement Fallback)
+     ========================================================================== */
+  const audioEngine = (() => {
+    let audioCtx = null;
+    let activeSource = null;
+    let activeObjectUrl = null;
+    let onStateChange = null;
+    let activeMessageId = null;
+
+    function getOrCreateContext() {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextClass) {
+          audioCtx = new AudioContextClass();
+        }
+      }
+      return audioCtx;
+    }
+
+    /**
+     * iPhone Safariの自動再生制限対策:
+     * ユーザー操作（送信・再生タップ）の同期実行内でAudioContextを起動＆無音バッファを再生する
+     */
+    function unlock() {
+      const ctx = getOrCreateContext();
+      if (!ctx) return;
+
+      try {
+        if (ctx.state === 'suspended') {
+          ctx.resume().catch(() => {});
+        }
+        const buffer = ctx.createBuffer(1, 1, 22050);
+        const source = ctx.createBufferSource();
+        source.buffer = buffer;
+        source.connect(ctx.destination);
+        source.start(0);
+      } catch {
+        // 端末環境によっては無音再生が不要または失敗するが、再生時にフォールバックする
+      }
+    }
+
+    function stop() {
+      if (activeSource) {
+        try {
+          activeSource.onended = null;
+          activeSource.stop(0);
+          activeSource.disconnect();
+        } catch {
+          // already stopped
+        }
+        activeSource = null;
+      }
+
+      if (el.fallbackAudio && !el.fallbackAudio.paused) {
+        try {
+          el.fallbackAudio.pause();
+          el.fallbackAudio.currentTime = 0;
+        } catch {
+          // ignore
+        }
+      }
+
+      if (activeObjectUrl) {
+        URL.revokeObjectURL(activeObjectUrl);
+        activeObjectUrl = null;
+      }
+
+      const wasPlaying = activeMessageId !== null;
+      activeMessageId = null;
+      if (wasPlaying && onStateChange) {
+        onStateChange({ playing: false, messageId: null });
+      }
+    }
+
+    function setListener(fn) {
+      onStateChange = fn;
+    }
+
+    function getActiveMessageId() {
+      return activeMessageId;
+    }
+
+    async function play(bytes, mimeType, messageId) {
+      stop();
+
+      const playable = ensurePlayableAudioBytes(bytes, mimeType);
+      const ctx = getOrCreateContext();
+
+      // 1. Web Audio API（送信タップでアンロック済みならiOS Safariでも非同期fetch後に自動再生可能）
+      if (ctx) {
+        try {
+          if (ctx.state === 'suspended') {
+            await ctx.resume();
+          }
+
+          if (ctx.state === 'running') {
+            const copy = playable.bytes.buffer.slice(
+              playable.bytes.byteOffset,
+              playable.bytes.byteOffset + playable.bytes.byteLength
+            );
+            const audioBuffer = await decodeAudioBufferCompat(ctx, copy);
+            const source = ctx.createBufferSource();
+            source.buffer = audioBuffer;
+            source.connect(ctx.destination);
+
+            activeSource = source;
+            activeMessageId = messageId;
+            if (onStateChange) {
+              onStateChange({ playing: true, messageId });
+            }
+
+            source.onended = () => {
+              if (activeSource === source) {
+                activeSource = null;
+                activeMessageId = null;
+                if (onStateChange) {
+                  onStateChange({ playing: false, messageId: null });
+                }
+              }
+            };
+
+            source.start(0);
+            return { played: true, blocked: false };
+          }
+        } catch {
+          // Web Audioでデコード・再生できない場合はHTMLAudioElementへフォールバック
+        }
+      }
+
+      // 2. HTMLAudioElement フォールバック
+      try {
+        const blob = new Blob([playable.bytes], { type: playable.mimeType });
+        activeObjectUrl = URL.createObjectURL(blob);
+        el.fallbackAudio.src = activeObjectUrl;
+        el.fallbackAudio.load();
+
+        el.fallbackAudio.onended = () => {
+          stop();
+        };
+        el.fallbackAudio.onerror = () => {
+          stop();
+        };
+
+        await el.fallbackAudio.play();
+        activeMessageId = messageId;
+        if (onStateChange) {
+          onStateChange({ playing: true, messageId });
+        }
+        return { played: true, blocked: false };
+      } catch (err) {
+        const isAutoplayBlock =
+          err && (err.name === 'NotAllowedError' || /not allowed|user gesture/i.test(err.message || ''));
+        stop();
+        return {
+          played: false,
+          blocked: Boolean(isAutoplayBlock),
+          error: err,
+        };
+      }
+    }
+
+    return {
+      unlock,
+      play,
+      stop,
+      setListener,
+      getActiveMessageId,
+    };
+  })();
+
+  function decodeAudioBufferCompat(ctx, arrayBuffer) {
+    return new Promise((resolve, reject) => {
+      const promise = ctx.decodeAudioData(arrayBuffer, resolve, reject);
+      if (promise && typeof promise.then === 'function') {
+        promise.then(resolve).catch(reject);
+      }
+    });
+  }
+
+  /* ==========================================================================
+     Base64 & WAV Utilities
+     ========================================================================== */
+  function base64ToUint8Array(base64) {
+    const cleaned = base64.replace(/\s+/g, '');
+    const binary = atob(cleaned);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i += 1) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    return bytes;
+  }
+
+  function hasRiffWaveHeader(bytes) {
+    return (
+      bytes.length >= 12 &&
+      bytes[0] === 0x52 && // R
+      bytes[1] === 0x49 && // I
+      bytes[2] === 0x46 && // F
+      bytes[3] === 0x46 && // F
+      bytes[8] === 0x57 && // W
+      bytes[9] === 0x41 && // A
+      bytes[10] === 0x56 && // V
+      bytes[11] === 0x45 // E
+    );
+  }
+
+  function wrapPcm16AsWav(pcmBytes, sampleRate = 24000, channels = 1) {
+    const bitsPerSample = 16;
+    const byteRate = sampleRate * channels * (bitsPerSample / 8);
+    const blockAlign = channels * (bitsPerSample / 8);
+    const headerSize = 44;
+    const wavBuffer = new ArrayBuffer(headerSize + pcmBytes.byteLength);
+    const view = new DataView(wavBuffer);
+
+    const writeAscii = (offset, str) => {
+      for (let i = 0; i < str.length; i += 1) {
+        view.setUint8(offset + i, str.charCodeAt(i));
+      }
+    };
+
+    writeAscii(0, 'RIFF');
+    view.setUint32(4, 36 + pcmBytes.byteLength, true);
+    writeAscii(8, 'WAVE');
+    writeAscii(12, 'fmt ');
+    view.setUint32(16, 16, true); // PCM fmt chunk size
+    view.setUint16(20, 1, true); // PCM format
+    view.setUint16(22, channels, true);
+    view.setUint32(24, sampleRate, true);
+    view.setUint32(28, byteRate, true);
+    view.setUint16(32, blockAlign, true);
+    view.setUint16(34, bitsPerSample, true);
+    writeAscii(36, 'data');
+    view.setUint32(40, pcmBytes.byteLength, true);
+
+    new Uint8Array(wavBuffer, headerSize).set(pcmBytes);
+    return new Uint8Array(wavBuffer);
+  }
+
+  function ensurePlayableAudioBytes(bytes, mimeType = 'audio/wav') {
+    const lowerMime = (mimeType || '').toLowerCase();
+
+    if (hasRiffWaveHeader(bytes)) {
+      return { bytes, mimeType: 'audio/wav' };
+    }
+
+    if (
+      lowerMime.includes('mpeg') ||
+      lowerMime.includes('mp3') ||
+      lowerMime.includes('ogg') ||
+      lowerMime.includes('mp4') ||
+      lowerMime.includes('aac')
+    ) {
+      return { bytes, mimeType: lowerMime };
+    }
+
+    // Raw Linear PCM (audio/l16, audio/pcm 等) の場合は44バイトWAVヘッダを付与
+    const rateMatch = lowerMime.match(/rate=(\d+)/);
+    const sampleRate = rateMatch ? Number(rateMatch[1]) || 24000 : 24000;
+    return {
+      bytes: wrapPcm16AsWav(bytes, sampleRate, 1),
+      mimeType: 'audio/wav',
+    };
+  }
+
+  /* ==========================================================================
+     Gemini API Integration (Text + TTS)
+     ========================================================================== */
+  class ApiError extends Error {
+    constructor(message, { status = 0, code = '', rawMessage = '', phase = 'text' } = {}) {
+      super(message);
+      this.name = 'ApiError';
+      this.status = status;
+      this.code = code;
+      this.rawMessage = rawMessage;
+      this.phase = phase;
+    }
+  }
+
+  async function parseApiErrorResponse(response, phase) {
+    const status = response.status;
+    let code = '';
+    let rawMessage = '';
+
+    try {
+      const text = await response.text();
+      if (text) {
+        try {
+          const json = JSON.parse(text);
+          const errObj = json.error || json;
+          code = errObj.status || errObj.code || '';
+          rawMessage = errObj.message || text.slice(0, 260);
+        } catch {
+          rawMessage = text.slice(0, 260);
+        }
+      }
+    } catch {
+      rawMessage = response.statusText || '';
+    }
+
+    return new ApiError(rawMessage || `HTTP ${status}`, {
+      status,
+      code: String(code),
+      rawMessage,
+      phase,
+    });
+  }
+
+  function formatErrorForUser(err, phase = 'text') {
+    const phaseLabel = phase === 'tts' ? '音声生成（TTS）' : '返答の生成';
+
+    if (err instanceof ApiError) {
+      const statusTag = err.status ? `HTTP ${err.status}` : '通信エラー';
+      const detailSuffix = err.rawMessage ? ` / ${err.rawMessage}` : '';
+
+      if (err.status === 400) {
+        return {
+          title: `${phaseLabel}のリクエストが無効です（${statusTag}）`,
+          detail: `モデル名やVoice ID、APIキーの形式をご確認ください${detailSuffix}`,
+          actionType: 'settings',
+        };
+      }
+      if (err.status === 401 || err.status === 403) {
+        return {
+          title: `APIキーの認証または権限エラーです（${statusTag}）`,
+          detail: `設定したGemini APIキーが有効か、指定したモデル／Voice IDの利用権限があるかご確認ください${detailSuffix}`,
+          actionType: 'settings',
+        };
+      }
+      if (err.status === 404) {
+        return {
+          title: `指定されたモデルまたはVoice IDが見つかりません（${statusTag}）`,
+          detail: `設定画面のモデル名（現在: ${
+            phase === 'tts' ? state.settings.ttsModel : state.settings.textModel
+          }）やVoice IDをご確認ください${detailSuffix}`,
+          actionType: 'settings',
+        };
+      }
+      if (err.status === 429) {
+        return {
+          title: `${phaseLabel}のレート上限に達しました（${statusTag}）`,
+          detail: `少し時間をおいてから再度お試しください${detailSuffix}`,
+          actionType: phase === 'tts' ? 'retry-tts' : null,
+        };
+      }
+      if (err.status >= 500) {
+        return {
+          title: `Geminiサーバー側で一時的なエラーが発生しました（${statusTag}）`,
+          detail: `しばらく待ってから再度お試しください${detailSuffix}`,
+          actionType: phase === 'tts' ? 'retry-tts' : null,
+        };
+      }
+
+      return {
+        title: `${phaseLabel}に失敗しました（${statusTag}）`,
+        detail: err.rawMessage || '予期しないAPIエラーが返されました。',
+        actionType: phase === 'tts' ? 'retry-tts' : null,
+      };
+    }
+
+    if (err && (err.name === 'TypeError' || /Failed to fetch|Load failed|NetworkError/i.test(err.message || ''))) {
+      return {
+        title: `${phaseLabel}中にネットワークエラーが発生しました`,
+        detail: `インターネット接続や通信制限をご確認ください（${err.message || 'Network error'}）`,
+        actionType: phase === 'tts' ? 'retry-tts' : null,
+      };
+    }
+
+    return {
+      title: `${phaseLabel}中にエラーが発生しました`,
+      detail: err?.message || '不明なエラーが発生しました。',
+      actionType: phase === 'tts' ? 'retry-tts' : null,
+    };
+  }
+
+  /**
+   * テキスト返答生成（Gemini generateContent REST API）
+   */
+  async function generateReplyText(conversationHistory) {
+    const { apiKey, textModel } = state.settings;
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+      textModel
+    )}:generateContent`;
+
+    const recentTurns = conversationHistory.slice(-MAX_CONTEXT_TURNS);
+    const body = {
+      systemInstruction: {
+        parts: [{ text: SYSTEM_PROMPT }],
+      },
+      contents: recentTurns.map((msg) => ({
+        role: msg.role === 'user' ? 'user' : 'model',
+        parts: [{ text: msg.text }],
+      })),
+      generationConfig: {
+        temperature: 0.85,
+        maxOutputTokens: 512,
+      },
+    };
+
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': apiKey,
+      },
+      body: JSON.stringify(body),
+    });
+
+    if (!response.ok) {
+      throw await parseApiErrorResponse(response, 'text');
+    }
+
+    const data = await response.json();
+
+    if (data.promptFeedback && data.promptFeedback.blockReason) {
+      throw new ApiError(`安全性フィルタにより返答できませんでした（${data.promptFeedback.blockReason}）`, {
+        status: 200,
+        rawMessage: `blockReason: ${data.promptFeedback.blockReason}`,
+        phase: 'text',
+      });
+    }
+
+    const candidate = data.candidates && data.candidates[0];
+    const parts = candidate?.content?.parts || [];
+    const replyText = parts
+      .filter((part) => typeof part.text === 'string' && !part.thought)
+      .map((part) => part.text)
+      .join('')
+      .trim();
+
+    if (!replyText) {
+      const reason = candidate?.finishReason || 'EMPTY_RESPONSE';
+      throw new ApiError('返答テキストが空でした', {
+        status: 200,
+        rawMessage: `finishReason: ${reason}`,
+        phase: 'text',
+      });
+    }
+
+    return replyText;
+  }
+
+  function isLegacyTtsModel(modelName) {
+    const lower = (modelName || '').toLowerCase();
+    return lower.includes('2.5') || lower.includes('3.1');
+  }
+
+  /**
+   * Gemini 3.8 TTS（Interactions API）レスポンスから音声データを抽出
+   */
+  function extractAudioFromInteractionResponse(data) {
+    if (Array.isArray(data.steps)) {
+      for (let i = data.steps.length - 1; i >= 0; i -= 1) {
+        const step = data.steps[i];
+        if (step && step.type === 'model_output' && Array.isArray(step.content)) {
+          for (let j = step.content.length - 1; j >= 0; j -= 1) {
+            const item = step.content[j];
+            if (item && item.type === 'audio' && item.data) {
+              return {
+                base64: item.data,
+                mimeType: item.mime_type || item.mimeType || 'audio/wav',
+              };
+            }
+          }
+        }
+      }
+    }
+
+    if (Array.isArray(data.outputs)) {
+      for (let i = data.outputs.length - 1; i >= 0; i -= 1) {
+        const item = data.outputs[i];
+        if (item && item.type === 'audio' && item.data) {
+          return {
+            base64: item.data,
+            mimeType: item.mime_type || item.mimeType || 'audio/wav',
+          };
+        }
+      }
+    }
+
+    return null;
+  }
+
+  /**
+   * TTS音声生成（Gemini 3.8 Interactions API / レガシー generateContent 両対応）
+   */
+  async function synthesizeSpeech(text) {
+    const { apiKey, ttsModel, voiceId } = state.settings;
+
+    if (isLegacyTtsModel(ttsModel)) {
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+        ttsModel
+      )}:generateContent`;
+
+      const body = {
+        contents: [
+          {
+            parts: [{ text }],
+          },
+        ],
+        generationConfig: {
+          responseModalities: ['AUDIO'],
+          speechConfig: {
+            voiceConfig: {
+              prebuiltVoiceConfig: {
+                voiceName: voiceId,
+              },
+            },
+          },
+        },
+      };
+
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': apiKey,
+        },
+        body: JSON.stringify(body),
+      });
+
+      if (!response.ok) {
+        throw await parseApiErrorResponse(response, 'tts');
+      }
+
+      const data = await response.json();
+      const parts = data.candidates?.[0]?.content?.parts || [];
+      const audioPart = parts.find((part) => part.inlineData && part.inlineData.data);
+      if (!audioPart) {
+        throw new ApiError('音声データがレスポンスに含まれていませんでした', {
+          status: 200,
+          rawMessage: 'No inlineData audio part returned',
+          phase: 'tts',
+        });
+      }
+
+      return {
+        bytes: base64ToUint8Array(audioPart.inlineData.data),
+        mimeType: audioPart.inlineData.mimeType || 'audio/L16;rate=24000',
+      };
+    }
+
+    // Gemini 3.8 Flash TTS / Flash-Lite TTS（custom voice_... ID 対応）
+    const endpoint = 'https://generativelanguage.googleapis.com/v1beta/interactions';
+    const body = {
+      model: ttsModel,
+      input: [
+        {
+          type: 'user_input',
+          content: [
+            {
+              type: 'text',
+              text,
+            },
+          ],
+        },
+      ],
+      response_format: {
+        type: 'audio',
+      },
+      generation_config: {
+        speech_config: [
+          {
+            voice: voiceId,
+          },
+        ],
+      },
+    };
+
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': apiKey,
+      },
+      body: JSON.stringify(body),
+    });
+
+    if (!response.ok) {
+      throw await parseApiErrorResponse(response, 'tts');
+    }
+
+    const data = await response.json();
+    const extracted = extractAudioFromInteractionResponse(data);
+    if (!extracted) {
+      throw new ApiError('音声データがレスポンスに含まれていませんでした', {
+        status: 200,
+        rawMessage: 'No audio content block found in interaction response',
+        phase: 'tts',
+      });
+    }
+
+    return {
+      bytes: base64ToUint8Array(extracted.base64),
+      mimeType: extracted.mimeType,
+    };
+  }
+
+  /* ==========================================================================
+     UI Rendering & Visual Feedback
+     ========================================================================== */
+  function updateVisualStatus() {
+    const isThinking = state.isGeneratingText;
+    const isSpeaking = state.isSpeaking;
+
+    el.characterContainer.classList.toggle('is-thinking', isThinking && !isSpeaking);
+    el.characterContainer.classList.toggle('is-speaking', isSpeaking);
+    el.dialogueCard.classList.toggle('is-speaking', isSpeaking);
+
+    el.statusPill.classList.remove('is-thinking', 'is-speaking');
+    if (isSpeaking) {
+      el.statusPill.textContent = 'お話し中…';
+      el.statusPill.classList.add('is-speaking');
+    } else if (isThinking) {
+      el.statusPill.textContent = '考え中…';
+      el.statusPill.classList.add('is-thinking');
+    } else if (state.isGeneratingAudio) {
+      el.statusPill.textContent = '音声準備中…';
+      el.statusPill.classList.add('is-thinking');
+    } else {
+      el.statusPill.textContent = 'ティーサロン';
+    }
+
+    const isBusy = state.isGeneratingText;
+    el.sendBtn.disabled = isBusy || !el.messageInput.value.trim();
+  }
+
+  function updateVoiceToggleUI() {
+    const enabled = state.settings.voiceEnabled;
+    el.voiceToggleBtn.classList.toggle('is-active', enabled);
+    el.voiceToggleBtn.setAttribute('aria-pressed', String(enabled));
+    el.voiceToggleLabel.textContent = enabled ? '音声ON' : '音声OFF';
+  }
+
+  function updateSettingsBadge() {
+    const hasKey = Boolean(state.settings.apiKey && state.settings.apiKey.trim());
+    el.settingsBadgeDot.hidden = hasKey;
+  }
+
+  function updateHistoryCountBadge() {
+    const count = state.history.length;
+    el.historyCount.hidden = count === 0;
+    el.historyCount.textContent = count > 99 ? '99+' : String(count);
+  }
+
+  function setReplayButtonState(mode) {
+    // mode: 'hidden' | 'loading' | 'ready' | 'playing' | 'needs-tap' | 'generate'
+    el.replayBtn.classList.remove('is-loading', 'is-playing', 'is-needs-tap');
+
+    if (mode === 'hidden') {
+      el.replayBtn.hidden = true;
+      return;
+    }
+
+    el.replayBtn.hidden = false;
+    el.replayBtn.disabled = mode === 'loading';
+
+    if (mode === 'loading') {
+      el.replayBtn.classList.add('is-loading');
+      el.replayBtnLabel.textContent = '音声生成中…';
+    } else if (mode === 'playing') {
+      el.replayBtn.classList.add('is-playing');
+      el.replayBtnLabel.textContent = '停止';
+    } else if (mode === 'needs-tap') {
+      el.replayBtn.classList.add('is-needs-tap');
+      el.replayBtnLabel.textContent = 'タップで再生';
+    } else if (mode === 'generate') {
+      el.replayBtnLabel.textContent = '音声で聴く';
+    } else {
+      el.replayBtnLabel.textContent = '再生';
+    }
+  }
+
+  function setDialogueText(text, { loading = false } = {}) {
+    el.dialogueText.textContent = text;
+    el.dialogueText.classList.toggle('is-loading-text', loading);
+    el.dialogueBody.scrollTop = 0;
+  }
+
+  function refreshLatestDialogueFromHistory() {
+    for (let i = state.history.length - 1; i >= 0; i -= 1) {
+      if (state.history[i].role === 'model') {
+        const msg = state.history[i];
+        state.latestAssistantMessageId = msg.id;
+        setDialogueText(msg.text);
+        if (state.audioCache.has(msg.id)) {
+          setReplayButtonState(
+            audioEngine.getActiveMessageId() === msg.id ? 'playing' : 'ready'
+          );
+        } else if (state.settings.apiKey.trim()) {
+          setReplayButtonState('generate');
+        } else {
+          setReplayButtonState('hidden');
+        }
+        return;
+      }
+    }
+
+    state.latestAssistantMessageId = null;
+    setDialogueText(
+      state.settings.apiKey.trim() ? WELCOME_WITH_KEY : WELCOME_NO_KEY
+    );
+    setReplayButtonState('hidden');
+  }
+
+  function showError(title, detail, action = null) {
+    el.errorTitle.textContent = title;
+    el.errorDetail.textContent = detail || '';
+    el.errorDetail.hidden = !detail;
+
+    state.errorActionHandler = null;
+    if (action && action.label && typeof action.onClick === 'function') {
+      el.errorActionBtn.textContent = action.label;
+      el.errorActionBtn.hidden = false;
+      state.errorActionHandler = action.onClick;
+    } else {
+      el.errorActionBtn.hidden = true;
+    }
+
+    el.errorBanner.hidden = false;
+  }
+
+  function hideError() {
+    el.errorBanner.hidden = true;
+    state.errorActionHandler = null;
+  }
+
+  function showToast(message) {
+    if (state.toastTimer) {
+      clearTimeout(state.toastTimer);
+    }
+    el.toast.textContent = message;
+    el.toast.hidden = false;
+    state.toastTimer = setTimeout(() => {
+      el.toast.hidden = true;
+    }, 2600);
+  }
+
+  function formatTimestamp(ts) {
+    if (!ts) return '';
+    try {
+      return new Intl.DateTimeFormat('ja-JP', {
+        hour: '2-digit',
+        minute: '2-digit',
+      }).format(new Date(ts));
+    } catch {
+      return '';
+    }
+  }
+
+  /* ==========================================================================
+     Audio Synthesis & Playback Flow
+     ========================================================================== */
+  async function speakMessage(messageId, text, { forceSynthesize = false } = {}) {
+    if (!text) return;
+
+    const cached = !forceSynthesize ? state.audioCache.get(messageId) : null;
+    if (cached) {
+      const result = await audioEngine.play(cached.bytes, cached.mimeType, messageId);
+      if (!result.played && result.blocked) {
+        if (state.latestAssistantMessageId === messageId) {
+          setReplayButtonState('needs-tap');
+        }
+        showToast('自動再生が制限されました。「タップで再生」を押してください。');
+      }
+      return;
+    }
+
+    if (!state.settings.apiKey.trim()) {
+      showError(
+        'APIキーが設定されていません',
+        '音声を生成するには、右上の歯車ボタンからGemini APIキーを設定してください。',
+        { label: '設定を開く', onClick: () => openSettingsModal() }
+      );
+      return;
+    }
+
+    state.isGeneratingAudio = true;
+    if (state.latestAssistantMessageId === messageId) {
+      setReplayButtonState('loading');
+    }
+    updateVisualStatus();
+
+    try {
+      const audioData = await synthesizeSpeech(text);
+      state.audioCache.set(messageId, audioData);
+      state.isGeneratingAudio = false;
+      updateVisualStatus();
+
+      const result = await audioEngine.play(audioData.bytes, audioData.mimeType, messageId);
+      if (!result.played) {
+        if (state.latestAssistantMessageId === messageId) {
+          setReplayButtonState(result.blocked ? 'needs-tap' : 'ready');
+        }
+        if (result.blocked) {
+          showToast('自動再生が制限されました。「タップで再生」で再生できます。');
+        } else {
+          showError(
+            '音声の再生に失敗しました',
+            `お使いのブラウザで音声データを再生できませんでした（${result.error?.message || 'Audio playback error'}）。再生ボタンから再度お試しください。`
+          );
+        }
+      }
+    } catch (err) {
+      state.isGeneratingAudio = false;
+      updateVisualStatus();
+      if (state.latestAssistantMessageId === messageId) {
+        setReplayButtonState('generate');
+      }
+
+      const formatted = formatErrorForUser(err, 'tts');
+      let action = null;
+      if (formatted.actionType === 'settings') {
+        action = { label: '設定を開く', onClick: () => openSettingsModal() };
+      } else if (formatted.actionType === 'retry-tts') {
+        action = {
+          label: '音声を再試行',
+          onClick: () => {
+            audioEngine.unlock();
+            hideError();
+            speakMessage(messageId, text, { forceSynthesize: true });
+          },
+        };
+      }
+      showError(formatted.title, formatted.detail, action);
+    }
+  }
+
+  /* ==========================================================================
+     Main Chat Submission Flow
+     ========================================================================== */
+  async function handleSendMessage(event) {
+    event.preventDefault();
+
+    const userText = el.messageInput.value.trim();
+    if (!userText || state.isGeneratingText) return;
+
+    // 送信ボタンのタップを起点に同期でAudioContextをアンロック（iPhone Safari対策）
+    if (state.settings.voiceEnabled) {
+      audioEngine.unlock();
+    }
+
+    if (!state.settings.apiKey.trim()) {
+      showError(
+        'Gemini APIキーが未設定です',
+        '右上の歯車ボタン（設定）からGemini APIキーを入力して保存してください。',
+        { label: '設定を開く', onClick: () => openSettingsModal() }
+      );
+      openSettingsModal();
+      return;
+    }
+
+    hideError();
+    audioEngine.stop();
+
+    // ユーザー発言を履歴に追加
+    const userMessage = {
+      id: createMessageId(),
+      role: 'user',
+      text: userText,
+      createdAt: Date.now(),
+    };
+    state.history.push(userMessage);
+    saveHistory();
+    updateHistoryCountBadge();
+
+    // 入力欄クリア
+    el.messageInput.value = '';
+    autoResizeTextarea();
+
+    state.isGeneratingText = true;
+    setDialogueText('お返事を考えておりますわ…', { loading: true });
+    setReplayButtonState('hidden');
+    updateVisualStatus();
+
+    try {
+      const replyText = await generateReplyText(state.history);
+
+      const assistantMessage = {
+        id: createMessageId(),
+        role: 'model',
+        text: replyText,
+        createdAt: Date.now(),
+      };
+      state.history.push(assistantMessage);
+      saveHistory();
+      updateHistoryCountBadge();
+
+      state.latestAssistantMessageId = assistantMessage.id;
+      state.isGeneratingText = false;
+      setDialogueText(replyText);
+      updateVisualStatus();
+
+      if (state.settings.voiceEnabled) {
+        await speakMessage(assistantMessage.id, replyText);
+      } else {
+        setReplayButtonState('generate');
+      }
+    } catch (err) {
+      // テキスト生成失敗時は直前のユーザー発言を履歴から戻し、入力欄に復元して再送しやすくする
+      state.history = state.history.filter((m) => m.id !== userMessage.id);
+      saveHistory();
+      updateHistoryCountBadge();
+
+      state.isGeneratingText = false;
+      el.messageInput.value = userText;
+      autoResizeTextarea();
+      refreshLatestDialogueFromHistory();
+      updateVisualStatus();
+
+      const formatted = formatErrorForUser(err, 'text');
+      const action =
+        formatted.actionType === 'settings'
+          ? { label: '設定を開く', onClick: () => openSettingsModal() }
+          : null;
+      showError(formatted.title, formatted.detail, action);
+    }
+  }
+
+  /* ==========================================================================
+     Settings Modal
+     ========================================================================== */
+  function openSettingsModal() {
+    el.settingApiKey.value = state.settings.apiKey;
+    el.settingApiKey.type = 'password';
+    el.toggleApiKeyBtn.textContent = '表示';
+    el.settingVoiceId.value = state.settings.voiceId;
+    el.settingTextModel.value = state.settings.textModel;
+    el.settingTtsModel.value = state.settings.ttsModel;
+
+    el.settingsModal.hidden = false;
+    requestAnimationFrame(() => {
+      if (!state.settings.apiKey.trim()) {
+        el.settingApiKey.focus();
+      }
+    });
+  }
+
+  function closeSettingsModal() {
+    el.settingsModal.hidden = true;
+  }
+
+  function handleSettingsSubmit(event) {
+    event.preventDefault();
+
+    const apiKey = el.settingApiKey.value.trim();
+    const voiceId = el.settingVoiceId.value.trim() || DEFAULT_SETTINGS.voiceId;
+    const textModel = el.settingTextModel.value.trim() || DEFAULT_SETTINGS.textModel;
+    const ttsModel = el.settingTtsModel.value.trim() || DEFAULT_SETTINGS.ttsModel;
+
+    saveSettings({
+      ...state.settings,
+      apiKey,
+      voiceId,
+      textModel,
+      ttsModel,
+    });
+
+    updateSettingsBadge();
+    if (!state.history.length) {
+      refreshLatestDialogueFromHistory();
+    }
+    hideError();
+    closeSettingsModal();
+    showToast('設定を保存しました');
+  }
+
+  function handleResetDefaults() {
+    el.settingVoiceId.value = DEFAULT_SETTINGS.voiceId;
+    el.settingTextModel.value = DEFAULT_SETTINGS.textModel;
+    el.settingTtsModel.value = DEFAULT_SETTINGS.ttsModel;
+    showToast('モデル名とVoice IDを初期値に戻しました（「保存する」で確定）');
+  }
+
+  /* ==========================================================================
+     History Modal
+     ========================================================================== */
+  function renderHistoryList() {
+    el.historyList.innerHTML = '';
+
+    if (state.history.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'history-empty';
+      empty.textContent = 'まだ会話の履歴がありませんわ。\n下の入力欄から、お姉様に話しかけてみてくださいませ。';
+      el.historyList.appendChild(empty);
+      return;
+    }
+
+    const fragment = document.createDocumentFragment();
+    state.history.forEach((msg) => {
+      const item = document.createElement('div');
+      item.className = `history-item history-item--${msg.role === 'user' ? 'user' : 'model'}`;
+
+      const meta = document.createElement('div');
+      meta.className = 'history-meta';
+
+      const nameSpan = document.createElement('span');
+      nameSpan.textContent = msg.role === 'user' ? 'お嬢様' : 'お姉様';
+      meta.appendChild(nameSpan);
+
+      const timeStr = formatTimestamp(msg.createdAt);
+      if (timeStr) {
+        const timeSpan = document.createElement('span');
+        timeSpan.textContent = timeStr;
+        meta.appendChild(timeSpan);
+      }
+
+      if (msg.role === 'model') {
+        const replay = document.createElement('button');
+        replay.type = 'button';
+        replay.className = 'history-replay-btn';
+        const isThisPlaying = audioEngine.getActiveMessageId() === msg.id;
+        replay.textContent = isThisPlaying ? '■ 停止' : '▶ 再生';
+        replay.addEventListener('click', () => {
+          audioEngine.unlock();
+          if (audioEngine.getActiveMessageId() === msg.id) {
+            audioEngine.stop();
+          } else {
+            hideError();
+            speakMessage(msg.id, msg.text);
+          }
+        });
+        meta.appendChild(replay);
+      }
+
+      const bubble = document.createElement('div');
+      bubble.className = 'history-bubble';
+      bubble.textContent = msg.text;
+
+      item.appendChild(meta);
+      item.appendChild(bubble);
+      fragment.appendChild(item);
+    });
+
+    el.historyList.appendChild(fragment);
+    el.historyList.scrollTop = el.historyList.scrollHeight;
+  }
+
+  function resetClearConfirmButton() {
+    state.pendingClearConfirm = false;
+    if (state.clearConfirmTimer) {
+      clearTimeout(state.clearConfirmTimer);
+      state.clearConfirmTimer = null;
+    }
+    el.clearHistoryBtn.classList.remove('is-confirm');
+    el.clearHistoryBtn.textContent = '履歴をクリア';
+  }
+
+  function openHistoryModal() {
+    resetClearConfirmButton();
+    renderHistoryList();
+    el.historyModal.hidden = false;
+  }
+
+  function closeHistoryModal() {
+    resetClearConfirmButton();
+    el.historyModal.hidden = true;
+  }
+
+  function handleClearHistory() {
+    if (state.history.length === 0) {
+      showToast('消去する履歴がありません');
+      return;
+    }
+
+    if (!state.pendingClearConfirm) {
+      state.pendingClearConfirm = true;
+      el.clearHistoryBtn.classList.add('is-confirm');
+      el.clearHistoryBtn.textContent = 'もう一度押して消去';
+      state.clearConfirmTimer = setTimeout(resetClearConfirmButton, 4000);
+      return;
+    }
+
+    audioEngine.stop();
+    state.history = [];
+    state.audioCache.clear();
+    saveHistory();
+    updateHistoryCountBadge();
+    refreshLatestDialogueFromHistory();
+    resetClearConfirmButton();
+    renderHistoryList();
+    showToast('会話履歴をクリアしました');
+  }
+
+  /* ==========================================================================
+     Input & Viewport Ergonomics (iPhone Keyboard Safe)
+     ========================================================================== */
+  function autoResizeTextarea() {
+    el.messageInput.style.height = 'auto';
+    const nextHeight = Math.min(el.messageInput.scrollHeight, 96);
+    el.messageInput.style.height = `${nextHeight}px`;
+    updateVisualStatus();
+  }
+
+  function setupVisualViewportSync() {
+    const syncHeight = () => {
+      if (window.matchMedia('(min-width: 540px)').matches) {
+        document.documentElement.style.removeProperty('--app-height');
+        return;
+      }
+      if (window.visualViewport) {
+        document.documentElement.style.setProperty(
+          '--app-height',
+          `${Math.round(window.visualViewport.height)}px`
+        );
+      }
+    };
+
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', syncHeight);
+      window.visualViewport.addEventListener('scroll', syncHeight);
+    }
+    window.addEventListener('resize', syncHeight);
+    syncHeight();
+  }
+
+  /* ==========================================================================
+     Event Listeners & Initialization
+     ========================================================================== */
+  function bindEvents() {
+    // キャラクター画像のフォールバック監視
+    el.characterImage.addEventListener('error', () => {
+      el.characterImage.hidden = true;
+      el.characterFallback.hidden = false;
+    });
+    el.characterImage.addEventListener('load', () => {
+      el.characterImage.hidden = false;
+      el.characterFallback.hidden = true;
+    });
+
+    // Audio状態変化をUIへ反映
+    audioEngine.setListener(({ playing, messageId }) => {
+      state.isSpeaking = playing;
+      updateVisualStatus();
+
+      if (state.latestAssistantMessageId) {
+        if (playing && messageId === state.latestAssistantMessageId) {
+          setReplayButtonState('playing');
+        } else if (state.audioCache.has(state.latestAssistantMessageId)) {
+          setReplayButtonState('ready');
+        } else {
+          setReplayButtonState('generate');
+        }
+      }
+
+      if (!el.historyModal.hidden) {
+        renderHistoryList();
+      }
+    });
+
+    // 音声ON/OFF切り替え
+    el.voiceToggleBtn.addEventListener('click', () => {
+      const nextEnabled = !state.settings.voiceEnabled;
+      if (nextEnabled) {
+        audioEngine.unlock();
+      } else {
+        audioEngine.stop();
+      }
+      saveSettings({
+        ...state.settings,
+        voiceEnabled: nextEnabled,
+      });
+      updateVoiceToggleUI();
+      showToast(nextEnabled ? '音声読み上げをONにしました' : '音声読み上げをOFFにしました');
+    });
+
+    // 最新セリフの再生／停止ボタン（自動再生制限の確実なフォールバック）
+    el.replayBtn.addEventListener('click', () => {
+      const msgId = state.latestAssistantMessageId;
+      if (!msgId) return;
+
+      audioEngine.unlock();
+      if (audioEngine.getActiveMessageId() === msgId) {
+        audioEngine.stop();
+        return;
+      }
+
+      const targetMsg = state.history.find((m) => m.id === msgId);
+      if (targetMsg) {
+        hideError();
+        speakMessage(msgId, targetMsg.text);
+      }
+    });
+
+    // エラーバナー
+    el.errorCloseBtn.addEventListener('click', hideError);
+    el.errorActionBtn.addEventListener('click', () => {
+      if (typeof state.errorActionHandler === 'function') {
+        state.errorActionHandler();
+      }
+    });
+
+    // 送信フォーム＆テキストエリア
+    el.composerForm.addEventListener('submit', handleSendMessage);
+    el.messageInput.addEventListener('input', autoResizeTextarea);
+
+    // PC利用時のみEnter送信（日本語IME変換中は送信しない / スマホでは改行）
+    el.messageInput.addEventListener('keydown', (event) => {
+      const isFinePointer = window.matchMedia('(pointer: fine)').matches;
+      if (
+        isFinePointer &&
+        event.key === 'Enter' &&
+        !event.shiftKey &&
+        !event.isComposing &&
+        event.keyCode !== 229
+      ) {
+        event.preventDefault();
+        el.composerForm.requestSubmit();
+      }
+    });
+
+    // 設定モーダル
+    el.settingsBtn.addEventListener('click', openSettingsModal);
+    el.settingsCloseBtn.addEventListener('click', closeSettingsModal);
+    el.settingsCancelBtn.addEventListener('click', closeSettingsModal);
+    el.settingsForm.addEventListener('submit', handleSettingsSubmit);
+    el.resetDefaultsBtn.addEventListener('click', handleResetDefaults);
+    el.toggleApiKeyBtn.addEventListener('click', () => {
+      const isPassword = el.settingApiKey.type === 'password';
+      el.settingApiKey.type = isPassword ? 'text' : 'password';
+      el.toggleApiKeyBtn.textContent = isPassword ? '隠す' : '表示';
+    });
+    el.settingsModal.addEventListener('click', (event) => {
+      if (event.target === el.settingsModal) closeSettingsModal();
+    });
+
+    // 会話履歴モーダル
+    el.historyBtn.addEventListener('click', openHistoryModal);
+    el.historyCloseBtn.addEventListener('click', closeHistoryModal);
+    el.clearHistoryBtn.addEventListener('click', handleClearHistory);
+    el.historyModal.addEventListener('click', (event) => {
+      if (event.target === el.historyModal) closeHistoryModal();
+    });
+
+    // Escapeキーでモーダルを閉じる
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') {
+        if (!el.settingsModal.hidden) closeSettingsModal();
+        if (!el.historyModal.hidden) closeHistoryModal();
+      }
+    });
+  }
+
+  function init() {
+    setupVisualViewportSync();
+    bindEvents();
+    updateVoiceToggleUI();
+    updateSettingsBadge();
+    updateHistoryCountBadge();
+    refreshLatestDialogueFromHistory();
+    autoResizeTextarea();
+    updateVisualStatus();
+  }
+
+  init();
+})();

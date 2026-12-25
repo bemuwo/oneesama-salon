@@ -1,0 +1,20 @@
+{
+  "name": "お姉様 — AI音声会話ティーサロン",
+  "short_name": "お姉様",
+  "description": "優雅で優しいケモ耳のお姉様と音声でお話しできるAIキャラクターWebアプリ",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FAF2E6",
+  "theme_color": "#FAF2E6",
+  "lang": "ja",
+  "icons": [
+    {
+      "src": "./oneesama.gif",
+      "sizes": "512x512",
+      "type": "image/gif",
+      "purpose": "any"
+    }
+  ]
+}
