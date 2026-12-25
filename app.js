@@ -552,6 +552,38 @@
   }
 
   /**
+   * モデルに応じた会話向けの thinkingConfig を返す
+   * - Gemini 3 / 4 / Helium: thinkingLevel（MINIMAL対応モデルはMINIMAL、それ以外はLOW）
+   * - Gemini 2.5: thinkingBudget（Flash系は0、Pro系は最小の128）
+   * - その他・旧モデル: 未指定（400エラー回避）
+   */
+  function buildThinkingConfig(modelName) {
+    const lower = (modelName || '').trim().toLowerCase();
+    if (!lower) return null;
+
+    if (/^gemini-2\.5/.test(lower)) {
+      if (lower.includes('pro')) {
+        return { thinkingBudget: 128 };
+      }
+      return { thinkingBudget: 0 };
+    }
+
+    if (/^gemini-(?:3|4|helium)/.test(lower)) {
+      const supportsMinimal =
+        lower.includes('helium') ||
+        lower.includes('3.6-flash') ||
+        lower.includes('3.5-flash-lite') ||
+        lower.includes('3.1-flash-lite') ||
+        lower.includes('3-flash-preview');
+      return {
+        thinkingLevel: supportsMinimal ? 'MINIMAL' : 'LOW',
+      };
+    }
+
+    return null;
+  }
+
+  /**
    * テキスト返答生成（Gemini generateContent REST API）
    */
   async function generateReplyText(conversationHistory) {
@@ -561,6 +593,16 @@
     )}:generateContent`;
 
     const recentTurns = conversationHistory.slice(-MAX_CONTEXT_TURNS);
+    const generationConfig = {
+      temperature: 0.85,
+      maxOutputTokens: 2048,
+    };
+
+    const thinkingConfig = buildThinkingConfig(textModel);
+    if (thinkingConfig) {
+      generationConfig.thinkingConfig = thinkingConfig;
+    }
+
     const body = {
       systemInstruction: {
         parts: [{ text: SYSTEM_PROMPT }],
@@ -569,10 +611,7 @@
         role: msg.role === 'user' ? 'user' : 'model',
         parts: [{ text: msg.text }],
       })),
-      generationConfig: {
-        temperature: 0.85,
-        maxOutputTokens: 512,
-      },
+      generationConfig,
     };
 
     const response = await fetch(endpoint, {
@@ -599,15 +638,25 @@
     }
 
     const candidate = data.candidates && data.candidates[0];
-    const parts = candidate?.content?.parts || [];
+    const finishReason = candidate?.finishReason;
+    const parts = Array.isArray(candidate?.content?.parts) ? candidate.content.parts : [];
     const replyText = parts
-      .filter((part) => typeof part.text === 'string' && !part.thought)
+      .filter((part) => part && typeof part.text === 'string' && part.thought !== true)
       .map((part) => part.text)
       .join('')
       .trim();
 
+    if (finishReason === 'MAX_TOKENS') {
+      console.warn('[お姉様] Geminiの返答が MAX_TOKENS で途中終了しました。', {
+        model: textModel,
+        finishReason,
+        usageMetadata: data.usageMetadata || null,
+        replyLength: replyText.length,
+      });
+    }
+
     if (!replyText) {
-      const reason = candidate?.finishReason || 'EMPTY_RESPONSE';
+      const reason = finishReason || 'EMPTY_RESPONSE';
       throw new ApiError('返答テキストが空でした', {
         status: 200,
         rawMessage: `finishReason: ${reason}`,
