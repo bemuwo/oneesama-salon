@@ -44,6 +44,7 @@
 
   /* Dynamic Safe Area & iOS visualViewport */
   --app-height: 100dvh;
+  --stage-height: 100lvh;
   --vv-offset-top: 0px;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
@@ -131,6 +132,7 @@ body {
     right: auto;
     max-width: 430px;
     height: min(calc(100dvh - 32px), 880px);
+    --stage-height: min(calc(100dvh - 32px), 880px);
     border-radius: 34px;
     border: 1.5px solid rgba(255, 255, 255, 0.85);
     box-shadow:
@@ -227,7 +229,10 @@ body {
    ========================================================================== */
 .scene-bg-wrap {
   position: absolute;
-  inset: 0;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--stage-height, 100lvh);
   z-index: 0;
   pointer-events: none;
   overflow: hidden;
@@ -239,7 +244,7 @@ body {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: center;
+  object-position: center top;
   opacity: 0;
   transform: scale(1.015);
   transition: opacity 0.55s ease, transform 0.65s ease;
@@ -275,7 +280,10 @@ body {
    ========================================================================== */
 .salon-atmosphere {
   position: absolute;
-  inset: 0;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--stage-height, 100lvh);
   z-index: 1;
   pointer-events: none;
   overflow: hidden;
@@ -456,7 +464,10 @@ body {
    ========================================================================== */
 .stage {
   position: absolute;
-  inset: 0;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--stage-height, 100lvh);
   z-index: 2;
   display: flex;
   align-items: flex-start;
@@ -464,7 +475,6 @@ body {
   padding-top: calc(max(12px, var(--safe-top)) + 42px);
   pointer-events: none;
   overflow: hidden;
-  transition: padding-top 0.24s ease;
 }
 
 .character-container {
@@ -506,16 +516,15 @@ body {
   opacity: 0.9;
 }
 
-/* 膝上〜バストアップを大きく美しく魅せるズームサイズ */
+/* 膝上〜バストアップを大きく美しく魅せる固定ズームサイズ（キーボード展開時も縮小しない） */
 .sprite-rig {
   position: relative;
   z-index: 1;
-  height: clamp(820px, 122%, 1060px);
+  height: clamp(760px, calc(var(--stage-height, 100lvh) * 1.20), 1060px);
   aspect-ratio: 3 / 4;
   flex-shrink: 0;
   transform-origin: center 82%;
   animation: liveBreathing 4.8s ease-in-out infinite;
-  transition: height 0.24s ease;
   will-change: transform;
 }
 
@@ -1274,96 +1283,22 @@ body {
 }
 
 /* ==========================================================================
-   iPhone Software Keyboard Open Mode（入力中もお姉様のお顔〜バストアップを表示）
+   iPhone Software Keyboard Open Mode
+   立ち絵と背景は通常時と同じサイズ・上基準位置を固定し、
+   メッセージ枠を一時非表示にして入力欄だけをキーボード直上へ追従させる
    ========================================================================== */
-.app-shell.is-keyboard-open .top-bar {
-  padding-top: calc(max(6px, var(--safe-top)) + 2px);
-  padding-bottom: 2px;
-}
-
-.app-shell.is-keyboard-open .float-pill-btn,
-.app-shell.is-keyboard-open .float-circle-btn {
-  height: 36px;
-}
-
-.app-shell.is-keyboard-open .float-circle-btn {
-  width: 36px;
-}
-
-.app-shell.is-keyboard-open .stage {
-  padding-top: calc(max(6px, var(--safe-top)) + 34px);
-}
-
-.app-shell.is-keyboard-open .sprite-rig {
-  height: clamp(480px, 132%, 640px);
-}
-
-.app-shell.is-keyboard-open .bottom-dock {
-  gap: 7px;
-  padding-top: 8px;
-  padding-bottom: 8px;
-}
-
-.app-shell.is-keyboard-open .nameplate {
-  height: 25px;
-  top: -5px;
-  padding: 0 11px 0 9px;
-}
-
-.app-shell.is-keyboard-open .nameplate-text {
-  font-size: 0.78rem;
-}
-
-.app-shell.is-keyboard-open .dialogue-card {
-  padding: 15px 14px 10px;
-  border-radius: 18px;
-  cursor: pointer;
-}
-
-.app-shell.is-keyboard-open .dialogue-toolbar {
-  top: 6px;
-  right: 10px;
-}
-
-.app-shell.is-keyboard-open .replay-btn {
-  height: 23px;
-  padding: 0 8px;
-  font-size: 0.68rem;
-}
-
-.app-shell.is-keyboard-open .dialogue-body {
-  padding-top: 3px;
-}
-
-.app-shell.is-keyboard-open .dialogue-card:not(.is-expanded) .dialogue-body {
-  max-height: 44px;
-  overflow: hidden;
-}
-
-.app-shell.is-keyboard-open .dialogue-card:not(.is-expanded) .dialogue-text {
-  font-size: 0.85rem;
-  line-height: 1.5;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.app-shell.is-keyboard-open .dialogue-card.is-expanded .dialogue-body {
-  max-height: 92px;
-}
-
-.app-shell.is-keyboard-open .dialogue-card.is-expanded .dialogue-text {
-  font-size: 0.88rem;
-  line-height: 1.58;
-}
-
-.app-shell.is-keyboard-open .dialogue-cursor {
+.app-shell.is-keyboard-open .dialogue-wrap {
   display: none;
 }
 
+.app-shell.is-keyboard-open .bottom-dock {
+  gap: 6px;
+  padding-top: 4px;
+  padding-bottom: 8px;
+}
+
 .app-shell.is-keyboard-open .message-input {
-  max-height: 64px;
+  max-height: 76px;
 }
 
 /* ==========================================================================
@@ -1889,21 +1824,8 @@ body {
   to { transform: rotate(360deg); }
 }
 
-/* 小さめ画面（iPhone SE等）での調整 */
+/* 小さめ画面（iPhone SE等）でのセリフ枠調整（立ち絵サイズは変更しない） */
 @media (max-height: 700px) {
-  .top-bar {
-    padding-top: calc(max(8px, var(--safe-top)) + 2px);
-    padding-bottom: 4px;
-  }
-
-  .stage {
-    padding-top: calc(max(8px, var(--safe-top)) + 34px);
-  }
-
-  .sprite-rig {
-    height: clamp(720px, 118%, 880px);
-  }
-
   .dialogue-card {
     padding: 18px 15px 13px;
   }

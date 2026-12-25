@@ -2159,23 +2159,25 @@
      ========================================================================== */
   function autoResizeTextarea() {
     el.messageInput.style.height = 'auto';
-    const maxH = el.appShell.classList.contains('is-keyboard-open') ? 64 : 92;
+    const maxH = el.appShell.classList.contains('is-keyboard-open') ? 76 : 92;
     const nextHeight = Math.min(el.messageInput.scrollHeight, maxH);
     el.messageInput.style.height = `${nextHeight}px`;
     updateVisualStatus();
   }
 
   function setupVisualViewportSync() {
-    let baselineHeight = window.innerHeight || (window.visualViewport ? window.visualViewport.height : 800);
+    let baselineHeight = Math.round(
+      window.innerHeight || (window.visualViewport ? window.visualViewport.height : 800)
+    );
     let inputFocused = false;
 
     const syncViewport = () => {
       const isDesktop = window.matchMedia('(min-width: 540px)').matches;
       if (isDesktop) {
         document.documentElement.style.removeProperty('--app-height');
+        document.documentElement.style.removeProperty('--stage-height');
         document.documentElement.style.removeProperty('--vv-offset-top');
         el.appShell.classList.remove('is-keyboard-open');
-        el.dialogueCard.classList.remove('is-expanded');
         return;
       }
 
@@ -2183,10 +2185,12 @@
       const vvHeight = Math.round(vv ? vv.height : window.innerHeight);
       const vvOffsetTop = Math.max(0, Math.round(vv ? vv.offsetTop : 0));
 
+      // 通常時（キーボード非展開時）のみフル画面の基準高さを更新し、立ち絵・背景サイズを固定する
       if (!inputFocused && vvHeight > baselineHeight * 0.88) {
         baselineHeight = Math.max(baselineHeight, vvHeight);
       }
 
+      document.documentElement.style.setProperty('--stage-height', `${baselineHeight}px`);
       document.documentElement.style.setProperty('--app-height', `${vvHeight}px`);
       document.documentElement.style.setProperty('--vv-offset-top', `${vvOffsetTop}px`);
 
@@ -2195,11 +2199,8 @@
       const isKeyboardOpen = heightShrank || (inputFocused && isCoarsePointer);
 
       el.appShell.classList.toggle('is-keyboard-open', isKeyboardOpen);
-      if (!isKeyboardOpen) {
-        el.dialogueCard.classList.remove('is-expanded');
-        if (window.scrollY !== 0) {
-          window.scrollTo(0, 0);
-        }
+      if (!isKeyboardOpen && window.scrollY !== 0) {
+        window.scrollTo(0, 0);
       }
     };
 
@@ -2223,14 +2224,14 @@
 
     window.addEventListener('resize', () => {
       if (!inputFocused) {
-        baselineHeight = window.innerHeight || baselineHeight;
+        baselineHeight = Math.round(window.innerHeight || baselineHeight);
       }
       syncViewport();
     });
 
     window.addEventListener('orientationchange', () => {
       setTimeout(() => {
-        baselineHeight = window.innerHeight;
+        baselineHeight = Math.round(window.innerHeight || baselineHeight);
         syncViewport();
       }, 250);
     });
@@ -2250,13 +2251,6 @@
     el.situationCloseBtn.addEventListener('click', closeSituationModal);
     el.situationModal.addEventListener('click', (event) => {
       if (event.target === el.situationModal) closeSituationModal();
-    });
-
-    // キーボード展開中：メッセージ枠タップでコンパクト表示 ↔ 展開を切り替え
-    el.dialogueCard.addEventListener('click', (event) => {
-      if (!el.appShell.classList.contains('is-keyboard-open')) return;
-      if (event.target.closest('#replay-btn')) return;
-      el.dialogueCard.classList.toggle('is-expanded');
     });
 
     // 音声ON/OFF切り替え
