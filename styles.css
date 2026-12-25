@@ -22,24 +22,37 @@
   --gold-hairline: rgba(207, 169, 107, 0.36);
 
   /* High-contrast readable dark inks */
-  --ink-primary: #241D1A;
+  --ink-primary: #2B221E;
   --ink-secondary: #4D433F;
-  --ink-muted: #6F645F;
+  --ink-muted: #6E625C;
 
-  --dialogue-bg: rgba(255, 252, 248, 0.94);
+  /* Day/Bright Frosted Cream Glass */
+  --dialogue-bg: rgba(255, 252, 246, 0.78);
   --glass-white: linear-gradient(
     180deg,
-    rgba(255, 254, 251, 0.96) 0%,
-    rgba(253, 248, 240, 0.92) 100%
+    rgba(255, 253, 248, 0.82) 0%,
+    rgba(251, 245, 235, 0.74) 100%
   );
-  --float-bg: rgba(255, 254, 251, 0.95);
+  --float-bg: rgba(255, 252, 246, 0.80);
+
+  /* Night/Dusk Frosted Dress-Navy Glass */
+  --night-glass-bg: rgba(20, 26, 44, 0.76);
+  --night-glass-grad: linear-gradient(
+    180deg,
+    rgba(25, 33, 56, 0.80) 0%,
+    rgba(16, 22, 38, 0.74) 100%
+  );
+  --night-float-bg: rgba(20, 26, 44, 0.76);
+  --night-ink: #F8F4EC;
+  --night-ink-muted: rgba(248, 244, 236, 0.66);
+  --night-gold-border: rgba(218, 186, 128, 0.66);
 
   --danger-bg: rgba(255, 244, 244, 0.97);
   --danger-border: rgba(188, 72, 84, 0.42);
   --danger-ink: #84222D;
 
-  --shadow-float: 0 6px 18px rgba(24, 34, 58, 0.18), 0 1px 4px rgba(24, 34, 58, 0.10);
-  --shadow-dialogue: 0 14px 36px rgba(20, 28, 48, 0.24), 0 3px 10px rgba(20, 28, 48, 0.12);
+  --shadow-float: 0 6px 18px rgba(24, 34, 58, 0.16), 0 1px 4px rgba(24, 34, 58, 0.08);
+  --shadow-dialogue: 0 14px 36px rgba(20, 28, 48, 0.22), 0 3px 10px rgba(20, 28, 48, 0.10);
   --shadow-nameplate: 0 6px 14px rgba(20, 30, 52, 0.30);
 
   /* Typography */
@@ -770,15 +783,15 @@ body {
   justify-content: center;
   height: 40px;
   border-radius: var(--radius-pill);
-  border: 1.5px solid rgba(207, 169, 107, 0.58);
+  border: 1.5px solid rgba(207, 169, 107, 0.62);
   background-color: var(--float-bg);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
   color: #253659;
   font-family: var(--font-sans);
   cursor: pointer;
-  box-shadow: var(--shadow-float), inset 0 1px 0 rgba(255, 255, 255, 0.95);
-  transition: transform 0.15s ease, background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+  box-shadow: var(--shadow-float), inset 0 1px 0 rgba(255, 255, 255, 0.72);
+  transition: transform 0.15s ease, background-color 0.35s ease, border-color 0.35s ease, color 0.35s ease, box-shadow 0.35s ease;
 }
 
 .float-pill-btn {
@@ -802,7 +815,7 @@ body {
 
 .float-pill-btn:hover,
 .float-circle-btn:hover {
-  background-color: #FFFFFF;
+  background-color: rgba(255, 253, 248, 0.92);
   border-color: var(--gold-main);
 }
 
@@ -1058,56 +1071,59 @@ body {
   display: none;
 }
 
-/* 白〜淡いクリーム高不透明度＋すりガラス メッセージウィンドウ（昼・夜・ダークモードでも高視認性） */
+/* 昼・明るい系背景用：柔らかな半透明クリーム＋すりガラス（背景の光をほんのり通しつつ高視認性） */
 .dialogue-card {
   position: relative;
   border-radius: 22px;
   background-color: var(--dialogue-bg);
   background-image: var(--glass-white);
-  color: #241D1A;
-  backdrop-filter: blur(12px) saturate(135%);
-  -webkit-backdrop-filter: blur(12px) saturate(135%);
-  border: 1.5px solid #CFA96B;
+  color: #2B221E;
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  border: 1.5px solid rgba(207, 169, 107, 0.68);
   box-shadow:
     var(--shadow-dialogue),
-    inset 0 1px 0 rgba(255, 255, 255, 0.98),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.55);
-  padding: 20px 18px 16px;
-  transition: border-color 0.25s ease, box-shadow 0.25s ease, padding 0.2s ease;
+    inset 0 1px 0 rgba(255, 255, 255, 0.72),
+    inset 0 0 0 1px rgba(255, 252, 244, 0.35);
+  padding: 24px 18px 16px;
+  transition: background-color 0.35s ease, border-color 0.35s ease, box-shadow 0.35s ease, color 0.35s ease, padding 0.2s ease;
 }
 
 .dialogue-card.is-speaking {
   border-color: #B98E4A;
   box-shadow:
-    0 16px 38px rgba(27, 39, 66, 0.26),
-    0 0 0 2px rgba(229, 200, 145, 0.45),
-    inset 0 1px 0 rgba(255, 255, 255, 0.98);
+    0 16px 38px rgba(27, 39, 66, 0.24),
+    0 0 0 2px rgba(229, 200, 145, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.78);
 }
 
-/* 右上の小さな上品「▶ 再生」ボタン */
+/* 右上オーバーラップ：ネームプレートと同じ高さに配置し、1行目の文章と絶対に重ならない設計 */
 .dialogue-toolbar {
   position: absolute;
-  top: 9px;
-  right: 12px;
-  z-index: 3;
+  top: -7px;
+  right: 16px;
+  z-index: 4;
 }
 
 .replay-btn {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  height: 26px;
-  padding: 0 10px;
+  height: 30px;
+  padding: 0 12px;
   border-radius: var(--radius-pill);
-  border: 1px solid var(--gold-border);
-  background-color: #FFFFFF;
+  border: 1.5px solid rgba(207, 169, 107, 0.72);
+  background-color: rgba(255, 252, 246, 0.88);
+  backdrop-filter: blur(12px) saturate(135%);
+  -webkit-backdrop-filter: blur(12px) saturate(135%);
   color: #253659;
   font-family: var(--font-sans);
-  font-size: 0.72rem;
+  font-size: 0.74rem;
   font-weight: 700;
+  letter-spacing: 0.03em;
   cursor: pointer;
-  box-shadow: 0 2px 6px rgba(24, 34, 58, 0.10);
-  transition: background-color 0.2s ease, transform 0.14s ease, border-color 0.2s ease, color 0.2s ease;
+  box-shadow: var(--shadow-float), inset 0 1px 0 rgba(255, 255, 255, 0.76);
+  transition: background-color 0.3s ease, transform 0.14s ease, border-color 0.3s ease, color 0.3s ease, box-shadow 0.3s ease;
 }
 
 .replay-btn[hidden] {
@@ -1119,15 +1135,16 @@ body {
 }
 
 .replay-btn:hover:not(:disabled) {
-  background-color: #FFFFFF;
+  background-color: rgba(255, 253, 248, 0.96);
   border-color: var(--gold-main);
 }
 
 .replay-btn.is-playing {
   background-color: #1F2E4E;
   background-image: linear-gradient(135deg, var(--navy-main) 0%, var(--navy-deep) 100%);
-  border-color: var(--gold-main);
+  border-color: var(--gold-bright);
   color: #FFFBF2;
+  box-shadow: var(--shadow-nameplate);
 }
 
 .replay-btn.is-needs-tap {
@@ -1135,7 +1152,7 @@ body {
   background-image: linear-gradient(135deg, var(--navy-main) 0%, var(--navy-deep) 100%);
   border-color: var(--gold-bright);
   color: #FFFBF2;
-  box-shadow: 0 4px 12px rgba(27, 39, 66, 0.26);
+  box-shadow: 0 5px 14px rgba(27, 39, 66, 0.30);
 }
 
 .replay-icon {
@@ -1166,7 +1183,7 @@ body {
   display: inline-block;
   width: 10px;
   height: 10px;
-  border: 2px solid rgba(37, 54, 89, 0.22);
+  border: 2px solid rgba(37, 54, 89, 0.24);
   border-top-color: var(--navy-main);
   border-radius: 50%;
   animation: spin 0.75s linear infinite;
@@ -1174,7 +1191,7 @@ body {
 
 .dialogue-body {
   max-height: 120px;
-  padding-top: 6px;
+  padding-top: 2px;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   scrollbar-width: thin;
@@ -1189,10 +1206,11 @@ body {
   font-weight: 600;
   line-height: 1.78;
   letter-spacing: 0.025em;
-  color: #241D1A;
-  -webkit-text-fill-color: #241D1A;
+  color: #2B221E;
+  -webkit-text-fill-color: #2B221E;
   white-space: pre-wrap;
   word-break: break-word;
+  transition: color 0.3s ease;
 }
 
 .dialogue-text.is-loading-text {
@@ -1219,7 +1237,7 @@ body {
   50%      { opacity: 0.95; transform: translateY(1.5px); }
 }
 
-/* Composer Bar（白ベース入力＋紺×ゴールド送信ボタン） */
+/* Composer Bar（セリフ枠と統一した半透明すりガラス＋ゴールド細枠） */
 .composer-bar {
   display: flex;
   align-items: flex-end;
@@ -1231,14 +1249,15 @@ body {
   min-width: 0;
   display: flex;
   align-items: center;
-  background-color: rgba(255, 253, 250, 0.96);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1.5px solid rgba(207, 169, 107, 0.56);
+  background-color: var(--dialogue-bg);
+  background-image: var(--glass-white);
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  border: 1.5px solid rgba(207, 169, 107, 0.66);
   border-radius: 24px;
   padding: 6px 15px;
-  box-shadow: var(--shadow-float), inset 0 1px 2px rgba(24, 34, 58, 0.04);
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  box-shadow: var(--shadow-float), inset 0 1px 0 rgba(255, 255, 255, 0.68);
+  transition: background-color 0.35s ease, border-color 0.3s ease, box-shadow 0.3s ease;
 }
 
 .input-wrapper:focus-within {
@@ -1253,8 +1272,8 @@ body {
   max-height: 92px;
   border: none;
   background-color: transparent;
-  color: #241D1A;
-  -webkit-text-fill-color: #241D1A;
+  color: #2B221E;
+  -webkit-text-fill-color: #2B221E;
   caret-color: #253659;
   font-family: var(--font-sans);
   font-size: 16px;
@@ -1267,8 +1286,8 @@ body {
 }
 
 .message-input::placeholder {
-  color: #706560;
-  -webkit-text-fill-color: #706560;
+  color: #6B5E58;
+  -webkit-text-fill-color: #6B5E58;
   opacity: 1;
 }
 
@@ -1301,6 +1320,188 @@ body {
   opacity: 0.45;
   cursor: not-allowed;
   box-shadow: none;
+}
+
+/* ==========================================================================
+   夜・夕暮れ系背景（書斎 / ベッドルーム / バルコニー）アダプティブ配色
+   お姉様のドレスに合わせた深いダークネイビーの半透明すりガラス × クリーム白文字 × ゴールド細枠
+   ========================================================================== */
+.app-shell[data-situation="study"] .float-pill-btn,
+.app-shell[data-situation="study"] .float-circle-btn,
+.app-shell[data-situation="bedroom"] .float-pill-btn,
+.app-shell[data-situation="bedroom"] .float-circle-btn,
+.app-shell[data-situation="balcony"] .float-pill-btn,
+.app-shell[data-situation="balcony"] .float-circle-btn {
+  background-color: var(--night-float-bg);
+  background-image: var(--night-glass-grad);
+  border-color: var(--night-gold-border);
+  color: var(--night-ink);
+  box-shadow:
+    0 6px 18px rgba(8, 12, 24, 0.38),
+    inset 0 1px 0 rgba(255, 244, 220, 0.16);
+}
+
+.app-shell[data-situation="study"] .float-pill-btn:hover,
+.app-shell[data-situation="study"] .float-circle-btn:hover,
+.app-shell[data-situation="bedroom"] .float-pill-btn:hover,
+.app-shell[data-situation="bedroom"] .float-circle-btn:hover,
+.app-shell[data-situation="balcony"] .float-pill-btn:hover,
+.app-shell[data-situation="balcony"] .float-circle-btn:hover {
+  background-color: rgba(28, 37, 62, 0.86);
+  border-color: var(--gold-bright);
+}
+
+.app-shell[data-situation="study"] .pill-text,
+.app-shell[data-situation="bedroom"] .pill-text,
+.app-shell[data-situation="balcony"] .pill-text {
+  color: var(--night-ink);
+}
+
+.app-shell[data-situation="study"] .chevron-svg,
+.app-shell[data-situation="bedroom"] .chevron-svg,
+.app-shell[data-situation="balcony"] .chevron-svg {
+  color: var(--gold-bright);
+}
+
+.app-shell[data-situation="study"] .float-circle-btn:not(.is-voice-on),
+.app-shell[data-situation="bedroom"] .float-circle-btn:not(.is-voice-on),
+.app-shell[data-situation="balcony"] .float-circle-btn:not(.is-voice-on) {
+  color: rgba(248, 244, 236, 0.56);
+}
+
+.app-shell[data-situation="study"] .float-circle-btn.is-voice-on,
+.app-shell[data-situation="bedroom"] .float-circle-btn.is-voice-on,
+.app-shell[data-situation="balcony"] .float-circle-btn.is-voice-on {
+  background-color: rgba(34, 48, 82, 0.92);
+  background-image: linear-gradient(145deg, rgba(50, 69, 114, 0.94) 0%, rgba(25, 36, 62, 0.94) 100%);
+  border-color: var(--gold-bright);
+  color: #F6DFA8;
+}
+
+.app-shell[data-situation="study"] .nameplate,
+.app-shell[data-situation="bedroom"] .nameplate,
+.app-shell[data-situation="balcony"] .nameplate {
+  border-color: var(--gold-bright);
+  box-shadow:
+    0 6px 18px rgba(6, 10, 22, 0.48),
+    inset 0 1px 0 rgba(255, 248, 232, 0.28);
+}
+
+.app-shell[data-situation="study"] .dialogue-card,
+.app-shell[data-situation="bedroom"] .dialogue-card,
+.app-shell[data-situation="balcony"] .dialogue-card {
+  background-color: var(--night-glass-bg);
+  background-image: var(--night-glass-grad);
+  border-color: var(--night-gold-border);
+  color: var(--night-ink);
+  box-shadow:
+    0 16px 38px rgba(6, 10, 22, 0.46),
+    inset 0 1px 0 rgba(255, 244, 220, 0.16),
+    inset 0 0 0 1px rgba(255, 244, 220, 0.06);
+}
+
+.app-shell[data-situation="study"] .dialogue-card.is-speaking,
+.app-shell[data-situation="bedroom"] .dialogue-card.is-speaking,
+.app-shell[data-situation="balcony"] .dialogue-card.is-speaking {
+  border-color: var(--gold-bright);
+  box-shadow:
+    0 16px 40px rgba(6, 10, 22, 0.52),
+    0 0 0 2px rgba(229, 200, 145, 0.34),
+    inset 0 1px 0 rgba(255, 244, 220, 0.20);
+}
+
+.app-shell[data-situation="study"] .dialogue-text,
+.app-shell[data-situation="bedroom"] .dialogue-text,
+.app-shell[data-situation="balcony"] .dialogue-text {
+  color: var(--night-ink);
+  -webkit-text-fill-color: var(--night-ink);
+}
+
+.app-shell[data-situation="study"] .dialogue-text.is-loading-text,
+.app-shell[data-situation="bedroom"] .dialogue-text.is-loading-text,
+.app-shell[data-situation="balcony"] .dialogue-text.is-loading-text {
+  color: rgba(248, 244, 236, 0.78);
+  -webkit-text-fill-color: rgba(248, 244, 236, 0.78);
+}
+
+.app-shell[data-situation="study"] .dialogue-cursor,
+.app-shell[data-situation="bedroom"] .dialogue-cursor,
+.app-shell[data-situation="balcony"] .dialogue-cursor {
+  color: var(--gold-bright);
+}
+
+.app-shell[data-situation="study"] .replay-btn,
+.app-shell[data-situation="bedroom"] .replay-btn,
+.app-shell[data-situation="balcony"] .replay-btn {
+  background-color: rgba(20, 26, 44, 0.84);
+  background-image: var(--night-glass-grad);
+  border-color: var(--night-gold-border);
+  color: var(--night-ink);
+  box-shadow:
+    0 6px 16px rgba(6, 10, 22, 0.42),
+    inset 0 1px 0 rgba(255, 244, 220, 0.16);
+}
+
+.app-shell[data-situation="study"] .replay-btn:hover:not(:disabled),
+.app-shell[data-situation="bedroom"] .replay-btn:hover:not(:disabled),
+.app-shell[data-situation="balcony"] .replay-btn:hover:not(:disabled) {
+  background-color: rgba(30, 40, 68, 0.92);
+  border-color: var(--gold-bright);
+}
+
+.app-shell[data-situation="study"] .replay-btn.is-playing,
+.app-shell[data-situation="study"] .replay-btn.is-needs-tap,
+.app-shell[data-situation="bedroom"] .replay-btn.is-playing,
+.app-shell[data-situation="bedroom"] .replay-btn.is-needs-tap,
+.app-shell[data-situation="balcony"] .replay-btn.is-playing,
+.app-shell[data-situation="balcony"] .replay-btn.is-needs-tap {
+  background-color: rgba(42, 60, 102, 0.95);
+  background-image: linear-gradient(135deg, #354C7E 0%, #1F2E4E 100%);
+  border-color: var(--gold-bright);
+  color: #FFFBF2;
+}
+
+.app-shell[data-situation="study"] .replay-btn.is-loading .replay-spinner,
+.app-shell[data-situation="bedroom"] .replay-btn.is-loading .replay-spinner,
+.app-shell[data-situation="balcony"] .replay-btn.is-loading .replay-spinner {
+  border-color: rgba(248, 244, 236, 0.26);
+  border-top-color: var(--gold-bright);
+}
+
+.app-shell[data-situation="study"] .input-wrapper,
+.app-shell[data-situation="bedroom"] .input-wrapper,
+.app-shell[data-situation="balcony"] .input-wrapper {
+  background-color: var(--night-glass-bg);
+  background-image: var(--night-glass-grad);
+  border-color: var(--night-gold-border);
+  box-shadow:
+    0 8px 24px rgba(6, 10, 22, 0.38),
+    inset 0 1px 0 rgba(255, 244, 220, 0.14);
+}
+
+.app-shell[data-situation="study"] .input-wrapper:focus-within,
+.app-shell[data-situation="bedroom"] .input-wrapper:focus-within,
+.app-shell[data-situation="balcony"] .input-wrapper:focus-within {
+  border-color: var(--gold-bright);
+  box-shadow:
+    0 0 0 3px rgba(229, 200, 145, 0.22),
+    0 8px 24px rgba(6, 10, 22, 0.42);
+}
+
+.app-shell[data-situation="study"] .message-input,
+.app-shell[data-situation="bedroom"] .message-input,
+.app-shell[data-situation="balcony"] .message-input {
+  color: var(--night-ink);
+  -webkit-text-fill-color: var(--night-ink);
+  caret-color: var(--gold-bright);
+}
+
+.app-shell[data-situation="study"] .message-input::placeholder,
+.app-shell[data-situation="bedroom"] .message-input::placeholder,
+.app-shell[data-situation="balcony"] .message-input::placeholder {
+  color: var(--night-ink-muted);
+  -webkit-text-fill-color: var(--night-ink-muted);
+  opacity: 1;
 }
 
 /* ==========================================================================
@@ -1864,7 +2065,7 @@ body {
 /* 小さめ画面（iPhone SE等）でのセリフ枠調整（立ち絵サイズは変更しない） */
 @media (max-height: 700px) {
   .dialogue-card {
-    padding: 18px 15px 13px;
+    padding: 22px 15px 13px;
   }
 
   .dialogue-body {
