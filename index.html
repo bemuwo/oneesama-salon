@@ -3,22 +3,22 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>お姉様 — AI音声会話ティーサロン</title>
-  <meta name="description" content="優雅で優しいケモ耳のお姉様と、表情変化・シチュエーション切替・音声付きで会話を楽しめるiPhone向けAIコンパニオンWebアプリです。">
+  <title>お姉様 — AIコンパニオン ティーサロン</title>
+  <meta name="description" content="優雅で優しいケモ耳のお姉様と、10種類のシチュエーション・表情変化・口パク・音声付きで会話を楽しめるスマホ縦画面ゲーム風AIコンパニオンアプリです。">
 
   <!-- iPhone Safari PWA ("ホーム画面に追加") 対応 -->
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="お姉様">
-  <meta name="theme-color" id="theme-color-meta" content="#FFFBF4">
+  <meta name="theme-color" id="theme-color-meta" content="#FAF3E7">
   <meta name="format-detection" content="telephone=no">
 
   <link rel="manifest" href="./manifest.json">
   <link rel="apple-touch-icon" href="./normal.png">
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23FAF2E6'/%3E%3Ccircle cx='32' cy='32' r='22' fill='%23A45D66' opacity='0.18'/%3E%3Ctext x='32' y='41' text-anchor='middle' font-size='28' font-family='serif' fill='%23A45D66'%3E%E5%A7%89%3C/text%3E%3C/svg%3E">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23233354'/%3E%3Crect x='4' y='4' width='56' height='56' rx='14' fill='none' stroke='%23D5B377' stroke-width='2.5'/%3E%3Ctext x='32' y='41' text-anchor='middle' font-size='26' font-family='serif' fill='%23FAF4E8'%3E%E5%A7%89%3C/text%3E%3C/svg%3E">
 
-  <!-- 立ち絵の先行読み込み（初回表示の高速化） -->
+  <!-- 立ち絵の先行読み込み -->
   <link rel="preload" as="image" href="./normal.webp" type="image/webp">
 
   <!-- Google Fonts: 上品な明朝体 + 読みやすい丸ゴシック -->
@@ -26,21 +26,26 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;600;700&family=Zen+Maru+Gothic:wght@400;500;700&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="./styles.css?v=4">
+  <link rel="stylesheet" href="./styles.css?v=5">
 </head>
 <body data-situation="salon">
   <div class="salon-backdrop" aria-hidden="true"></div>
 
   <div class="app-shell" id="app-shell" data-situation="salon">
-    <!-- 背景画像レイヤー（bg_salon.jpg / bg_cafe.jpg / bg_night.jpg 配置時に自動表示） -->
-    <div class="salon-bg-image" id="salon-bg-image" aria-hidden="true"></div>
+    <h1 class="sr-only">お姉様 — AIコンパニオン ティーサロン</h1>
 
-    <!-- シチュエーション別の光・パーティクル演出 -->
+    <!-- 9:16 フルスクリーン背景レイヤー（bg_*.jpg 配置時は object-fit: cover で自動表示） -->
+    <div class="scene-bg-wrap" aria-hidden="true">
+      <img id="scene-bg-img" class="scene-bg-img" alt="" decoding="async">
+      <div class="scene-bg-scrim"></div>
+    </div>
+
+    <!-- シチュエーション別の光・パーティクル・雨演出 -->
     <div class="salon-atmosphere" aria-hidden="true">
       <div class="sunbeam sunbeam--primary"></div>
       <div class="sunbeam sunbeam--secondary"></div>
       <div class="hearth-glow"></div>
-      <div class="ambient-glow ambient-glow--top"></div>
+      <div class="rain-overlay"></div>
       <div class="ambient-glow ambient-glow--center"></div>
       <div class="salon-particles">
         <span class="particle p1"></span>
@@ -53,12 +58,10 @@
         <span class="particle p8"></span>
         <span class="particle p9"></span>
         <span class="particle p10"></span>
-        <span class="particle p11"></span>
-        <span class="particle p12"></span>
       </div>
     </div>
 
-    <!-- 全画面フレームレス立ち絵レイヤー（下部メッセージ枠の後ろへ自然になじむ構成） -->
+    <!-- 全画面立ち絵ステージ（膝上〜バストアップのズーム構成＋タップリアクション対応） -->
     <main class="stage" id="character-stage" aria-label="お姉様の立ち絵">
       <div class="character-container" id="character-container">
         <div class="character-aura" aria-hidden="true"></div>
@@ -106,77 +109,96 @@
               decoding="async"
             >
           </div>
+          <!-- ホーム画面風タップ反応エリア（顔〜上半身） -->
+          <button
+            type="button"
+            id="character-tap-zone"
+            class="character-tap-zone"
+            aria-label="お姉様をタップしてリアクションを見る"
+          ></button>
         </div>
+
+        <!-- タップ時のきらめきエフェクト用レイヤー -->
+        <div class="tap-fx-layer" id="tap-fx-layer" aria-hidden="true"></div>
+
         <div class="character-fallback" id="character-fallback" hidden>
-          <div class="fallback-emblem" aria-hidden="true">✿</div>
+          <div class="fallback-emblem" aria-hidden="true">◆</div>
           <p class="fallback-title">立ち絵画像が見つかりません</p>
           <p class="fallback-desc">同じフォルダに <code>normal.png</code> を配置してください。</p>
         </div>
       </div>
     </main>
 
-    <!-- 立ち絵下部とUIを自然になじませる繊細なヴェール -->
-    <div class="stage-bottom-veil" aria-hidden="true"></div>
-
-    <!-- ヘッダー（左上：名前と場所切替ボタン / 右上：音声ON/OFF・設定） -->
+    <!-- 上部フローティングボタン群（場所切替 / 会話履歴 / 音声ON-OFF / 設定） -->
     <header class="top-bar">
-      <div class="brand-area">
-        <h1 class="brand-title">お姉様</h1>
-        <button
-          type="button"
-          id="situation-btn"
-          class="situation-pill-btn"
-          aria-haspopup="dialog"
-          aria-label="場所（シチュエーション）を切り替える"
-          title="場所を変更"
-        >
-          <span class="situation-pill-icon" id="situation-pill-icon" aria-hidden="true">☕</span>
-          <span class="situation-pill-text" id="status-pill" aria-live="polite">ティーサロン</span>
-          <svg class="chevron-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <polyline points="6 9 12 15 18 9"></polyline>
-          </svg>
-        </button>
-      </div>
+      <button
+        type="button"
+        id="situation-btn"
+        class="float-pill-btn"
+        aria-haspopup="dialog"
+        aria-label="場所（シチュエーション）を切り替える"
+        title="場所を切り替え"
+      >
+        <span class="pill-icon" id="situation-pill-icon" aria-hidden="true">☕</span>
+        <span class="pill-text" id="situation-pill-text">ティーサロン</span>
+        <svg class="chevron-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="6 9 12 15 18 9"></polyline>
+        </svg>
+      </button>
 
       <div class="top-actions">
         <button
           type="button"
+          id="history-btn"
+          class="float-circle-btn"
+          aria-label="会話履歴を開く"
+          title="会話履歴"
+        >
+          <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+            <line x1="8" y1="9" x2="16" y2="9"></line>
+            <line x1="8" y1="13" x2="13" y2="13"></line>
+          </svg>
+          <span class="float-count-badge" id="history-count" hidden>0</span>
+        </button>
+
+        <button
+          type="button"
           id="voice-toggle-btn"
-          class="icon-pill-btn is-active"
+          class="float-circle-btn is-voice-on"
           aria-pressed="true"
-          aria-label="音声再生を切り替え"
+          aria-label="音声読み上げをONまたはOFFに切り替え"
           title="音声ON/OFF"
         >
-          <svg class="icon-svg icon-voice-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <svg class="icon-svg icon-voice-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
             <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
             <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
           </svg>
-          <svg class="icon-svg icon-voice-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <svg class="icon-svg icon-voice-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
             <line x1="23" y1="9" x2="17" y2="15"></line>
             <line x1="17" y1="9" x2="23" y2="15"></line>
           </svg>
-          <span class="icon-pill-label" id="voice-toggle-label">音声ON</span>
         </button>
 
         <button
           type="button"
           id="settings-btn"
-          class="icon-circle-btn"
+          class="float-circle-btn"
           aria-label="設定を開く"
           title="設定"
         >
-          <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="12" cy="12" r="3"></circle>
-            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l-.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
           </svg>
           <span class="badge-dot" id="settings-badge-dot" hidden aria-hidden="true"></span>
         </button>
       </div>
     </header>
 
-    <!-- 下部エリア：エラー表示 + メッセージ枠 + 入力欄 -->
+    <!-- 下部ストーリー会話エリア：エラー + ネームプレート付きセリフ枠 + 入力欄 -->
     <section class="bottom-dock" aria-label="会話エリア">
       <!-- エラーバナー -->
       <div class="error-banner" id="error-banner" role="alert" hidden>
@@ -195,56 +217,49 @@
         </div>
       </div>
 
-      <!-- お姉様の直近セリフ表示枠 -->
-      <article class="dialogue-card" id="dialogue-card" aria-live="polite">
-        <div class="dialogue-header">
-          <div class="speaker-tag">
-            <span class="speaker-ornament" aria-hidden="true">✦</span>
-            <span class="speaker-name">お姉様</span>
+      <!-- ネームプレート付きストーリーセリフ枠 -->
+      <div class="dialogue-wrap">
+        <!-- 左上オーバーラップ：紺色×ゴールド細枠ネームプレート -->
+        <div class="nameplate" id="nameplate">
+          <span class="nameplate-gem" aria-hidden="true">◆</span>
+          <span class="nameplate-text">お姉様</span>
+          <span class="nameplate-status" id="status-pill" aria-live="polite" hidden></span>
+        </div>
+
+        <article class="dialogue-card" id="dialogue-card" aria-live="polite">
+          <!-- 右上：上品な再生ボタン -->
+          <div class="dialogue-toolbar">
+            <button
+              type="button"
+              id="replay-btn"
+              class="replay-btn"
+              hidden
+              aria-label="直近の音声を再生または停止"
+            >
+              <svg class="replay-icon replay-icon--play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <polygon points="6 4 20 12 6 20 6 4"></polygon>
+              </svg>
+              <svg class="replay-icon replay-icon--stop" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <rect x="6" y="6" width="12" height="12" rx="2"></rect>
+              </svg>
+              <span class="replay-spinner" aria-hidden="true"></span>
+              <span id="replay-btn-label">再生</span>
+            </button>
           </div>
 
-          <button
-            type="button"
-            id="replay-btn"
-            class="replay-btn"
-            hidden
-            aria-label="直近の音声を再生または停止"
-          >
-            <svg class="replay-icon replay-icon--play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <polygon points="6 4 20 12 6 20 6 4"></polygon>
-            </svg>
-            <svg class="replay-icon replay-icon--stop" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <rect x="6" y="6" width="12" height="12" rx="2"></rect>
-            </svg>
-            <span class="replay-spinner" aria-hidden="true"></span>
-            <span id="replay-btn-label">再生</span>
-          </button>
-        </div>
+          <div class="dialogue-body" id="dialogue-body">
+            <p class="dialogue-text" id="dialogue-text">
+              ごきげんよう、お嬢様。今日もこちらでお待ちしておりましたわ。どうぞ、何でもお話しくださいませ。
+            </p>
+          </div>
 
-        <div class="dialogue-body" id="dialogue-body">
-          <p class="dialogue-text" id="dialogue-text">
-            ごきげんよう、お嬢様。今日もこちらでお待ちしておりましたわ。どうぞ、何でもお話しくださいませ。
-          </p>
-        </div>
-      </article>
+          <!-- ストーリー会話風の小さなゴールド装飾マーカー -->
+          <span class="dialogue-cursor" aria-hidden="true">◆</span>
+        </article>
+      </div>
 
-      <!-- テキスト入力・送信・会話履歴ボタン -->
+      <!-- テキスト入力・送信バー -->
       <form class="composer-bar" id="composer-form" novalidate>
-        <button
-          type="button"
-          id="history-btn"
-          class="dock-icon-btn"
-          aria-label="会話履歴を開く"
-          title="会話履歴"
-        >
-          <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
-            <line x1="8" y1="9" x2="16" y2="9"></line>
-            <line x1="8" y1="13" x2="13" y2="13"></line>
-          </svg>
-          <span class="history-count" id="history-count" hidden>0</span>
-        </button>
-
         <div class="input-wrapper">
           <label for="message-input" class="sr-only">お姉様へのメッセージ</label>
           <textarea
@@ -264,7 +279,7 @@
           aria-label="メッセージを送信"
           title="送信"
         >
-          <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <line x1="12" y1="19" x2="12" y2="5"></line>
             <polyline points="5 12 12 5 19 12"></polyline>
           </svg>
@@ -273,12 +288,15 @@
     </section>
   </div>
 
-  <!-- 場所（シチュエーション）選択モーダル -->
+  <!-- 場所（シチュエーション）選択モーダル（10種類サムネイルカード） -->
   <div class="modal-overlay" id="situation-modal" role="dialog" aria-modal="true" aria-labelledby="situation-modal-title" hidden>
     <div class="modal-sheet modal-sheet--situation">
       <div class="modal-handle" aria-hidden="true"></div>
       <div class="modal-header">
-        <h2 id="situation-modal-title" class="modal-title">場所（シチュエーション）</h2>
+        <div class="modal-title-group">
+          <span class="modal-title-gem" aria-hidden="true">◆</span>
+          <h2 id="situation-modal-title" class="modal-title">場所を選ぶ</h2>
+        </div>
         <button type="button" class="modal-close-btn" id="situation-close-btn" aria-label="場所選択を閉じる">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <line x1="18" y1="6" x2="6" y2="18"></line>
@@ -289,40 +307,15 @@
 
       <div class="modal-content situation-picker">
         <p class="situation-intro">
-          選んだ場所に合わせて背景の雰囲気とお姉様の会話が変わりますわ。
+          お好みの場所を選ぶと、背景とお姉様の会話の雰囲気が変わりますわ。
         </p>
 
         <div class="situation-grid" id="situation-grid">
-          <button type="button" class="situation-card is-selected" data-situation-option="salon">
-            <span class="situation-swatch situation-swatch--salon" aria-hidden="true">☕</span>
-            <span class="situation-card-body">
-              <span class="situation-card-title">ティーサロン（洋館のお部屋）</span>
-              <span class="situation-card-desc">温かな陽射しと紅茶の香りが広がる上品なお部屋</span>
-            </span>
-            <span class="situation-check" aria-hidden="true">✓</span>
-          </button>
-
-          <button type="button" class="situation-card" data-situation-option="cafe">
-            <span class="situation-swatch situation-swatch--cafe" aria-hidden="true">🌿</span>
-            <span class="situation-card-body">
-              <span class="situation-card-title">午後のテラスカフェ</span>
-              <span class="situation-card-desc">そよ風と木漏れ日が心地よい爽やかなオープンテラス</span>
-            </span>
-            <span class="situation-check" aria-hidden="true">✓</span>
-          </button>
-
-          <button type="button" class="situation-card" data-situation-option="night">
-            <span class="situation-swatch situation-swatch--night" aria-hidden="true">🕯️</span>
-            <span class="situation-card-body">
-              <span class="situation-card-title">夜の書斎・暖炉</span>
-              <span class="situation-card-desc">暖炉の揺れる灯りに包まれた静かで落ち着いた夜</span>
-            </span>
-            <span class="situation-check" aria-hidden="true">✓</span>
-          </button>
+          <!-- app.js で10種類のシチュエーションカードを生成 -->
         </div>
 
         <p class="situation-bg-hint">
-          ※同じフォルダに <code>bg_salon.jpg</code> / <code>bg_cafe.jpg</code> / <code>bg_night.jpg</code> を配置すると自動で背景画像として表示されます。
+          ※同じフォルダに <code>bg_salon.jpg</code> 〜 <code>bg_dining.jpg</code> を配置すると自動で背景画像が表示されます。
         </p>
       </div>
     </div>
@@ -333,7 +326,10 @@
     <div class="modal-sheet modal-sheet--settings">
       <div class="modal-handle" aria-hidden="true"></div>
       <div class="modal-header">
-        <h2 id="settings-modal-title" class="modal-title">設定</h2>
+        <div class="modal-title-group">
+          <span class="modal-title-gem" aria-hidden="true">◆</span>
+          <h2 id="settings-modal-title" class="modal-title">設定</h2>
+        </div>
         <button type="button" class="modal-close-btn" id="settings-close-btn" aria-label="設定を閉じる">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <line x1="18" y1="6" x2="6" y2="18"></line>
@@ -422,7 +418,7 @@
             <option value="gemini-3.8-flash-lite-tts"></option>
             <option value="gemini-2.5-flash-preview-tts"></option>
           </datalist>
-          <p class="field-hint"><code>voice_...</code> 形式には <code>gemini-3.8-flash-tts</code> またはさらに高速な <code>gemini-3.8-flash-lite-tts</code> が対応しています。</p>
+          <p class="field-hint"><code>voice_...</code> 形式には <code>gemini-3.8-flash-tts</code> または高速な <code>gemini-3.8-flash-lite-tts</code> が対応しています。</p>
         </div>
 
         <div class="settings-footer">
@@ -441,7 +437,10 @@
     <div class="modal-sheet modal-sheet--history">
       <div class="modal-handle" aria-hidden="true"></div>
       <div class="modal-header">
-        <h2 id="history-modal-title" class="modal-title">会話履歴</h2>
+        <div class="modal-title-group">
+          <span class="modal-title-gem" aria-hidden="true">◆</span>
+          <h2 id="history-modal-title" class="modal-title">会話履歴</h2>
+        </div>
         <div class="history-header-actions">
           <button type="button" class="btn-text-danger" id="clear-history-btn">履歴をクリア</button>
           <button type="button" class="modal-close-btn" id="history-close-btn" aria-label="会話履歴を閉じる">
@@ -465,6 +464,6 @@
   <!-- iOS Safariフォールバック用オーディオ要素 -->
   <audio id="fallback-audio" playsinline preload="auto" hidden></audio>
 
-  <script src="./app.js?v=4"></script>
+  <script src="./app.js?v=5"></script>
 </body>
 </html>

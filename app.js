@@ -2,45 +2,170 @@
   'use strict';
 
   /* ==========================================================================
-     Constants, Situations & Defaults (APIキーはコード内に一切保持しない)
+     Constants, 10 Situations & Home Tap Reactions (APIキーはコード内に一切保持しない)
      ========================================================================== */
   const STORAGE_KEYS = {
     SETTINGS: 'oneesama_settings_v1',
     HISTORY: 'oneesama_history_v1',
   };
 
-  const SITUATIONS = {
-    salon: {
+  const SITUATION_LIST = [
+    {
       id: 'salon',
-      shortLabel: 'ティーサロン',
-      label: 'ティーサロン（洋館のお部屋）',
+      title: 'ティーサロン',
+      subtitle: '洋館の上品なお部屋',
       icon: '☕',
       bgFile: './bg_salon.jpg',
-      themeColor: '#FFFBF4',
+      themeColor: '#FAF3E7',
+      swatchCss: 'linear-gradient(155deg, #FFFBF3 0%, #F5E6D1 56%, #E2CBAE 100%)',
       promptContext:
-        '現在の場所・シチュエーションは「洋館のティーサロン（温かな陽射しが差し込み、紅茶の良い香りが漂う上品なお部屋）」です。この空間の雰囲気をさりげなく会話に活かしてください。',
+        '現在の場所・シチュエーションは「ティーサロン（温かな陽射しが差し込み、紅茶の香りが広がる洋館の上品なお部屋）」です。この場所の雰囲気をさりげなく会話に活かしてください。',
     },
-    cafe: {
+    {
       id: 'cafe',
-      shortLabel: 'テラスカフェ',
-      label: '午後のテラスカフェ',
+      title: '午後のテラスカフェ',
+      subtitle: '爽やかな風と木漏れ日',
       icon: '🌿',
       bgFile: './bg_cafe.jpg',
-      themeColor: '#EFF7FB',
+      themeColor: '#EBF6FC',
+      swatchCss: 'linear-gradient(155deg, #E2F4FC 0%, #FAF0DD 56%, #DAE1C5 100%)',
       promptContext:
-        '現在の場所・シチュエーションは「午後のテラスカフェ（爽やかなそよ風と柔らかな木漏れ日が心地よいオープンテラス）」です。この空間の雰囲気をさりげなく会話に活かしてください。',
+        '現在の場所・シチュエーションは「午後のテラスカフェ（爽やかなそよ風と木漏れ日が心地よいオープンテラス）」です。この場所の雰囲気をさりげなく会話に活かしてください。',
     },
-    night: {
-      id: 'night',
-      shortLabel: '夜の書斎',
-      label: '夜の書斎・暖炉',
+    {
+      id: 'study',
+      title: '夜の書斎',
+      subtitle: '静かな夜と暖炉の灯り',
       icon: '🕯️',
-      bgFile: './bg_night.jpg',
-      themeColor: '#1B1926',
+      bgFile: './bg_study.jpg',
+      themeColor: '#171B2B',
+      swatchCss: 'linear-gradient(155deg, #171B2B 0%, #2C2536 56%, #663C28 100%)',
       promptContext:
-        '現在の場所・シチュエーションは「夜の書斎・暖炉の前（パチパチと温かな暖炉の火が灯る静かで落ち着いた夜のお部屋）」です。この空間の雰囲気をさりげなく会話に活かしてください。',
+        '現在の場所・シチュエーションは「夜の書斎（暖炉やランプの柔らかな灯りがともる静かで落ち着いた夜のお部屋）」です。この場所の雰囲気をさりげなく会話に活かしてください。',
     },
-  };
+    {
+      id: 'bedroom',
+      title: '夜のベッドルーム',
+      subtitle: '月明かりのお休み前',
+      icon: '🌙',
+      bgFile: './bg_bedroom.jpg',
+      themeColor: '#191D33',
+      swatchCss: 'linear-gradient(155deg, #191D33 0%, #2E2F54 56%, #5A456B 100%)',
+      promptContext:
+        '現在の場所・シチュエーションは「夜のベッドルーム（優しい月明かりが差し込み、一日の終わりにゆったり寛ぐお部屋）」です。お嬢様を優しく労わる雰囲気を会話に活かしてください。',
+    },
+    {
+      id: 'living',
+      title: 'リビング',
+      subtitle: 'くつろぎの団らん空間',
+      icon: '🛋️',
+      bgFile: './bg_living.jpg',
+      themeColor: '#FBF6EC',
+      swatchCss: 'linear-gradient(155deg, #FBF6EC 0%, #EFE1CA 56%, #D9C1A2 100%)',
+      promptContext:
+        '現在の場所・シチュエーションは「リビング（柔らかなソファでゆったりくつろげる温かな居間）」です。リラックスした親しみやすい空気感を会話に活かしてください。',
+    },
+    {
+      id: 'park',
+      title: '公園',
+      subtitle: '青空と緑のお散歩道',
+      icon: '🌳',
+      bgFile: './bg_park.jpg',
+      themeColor: '#E2F3FD',
+      swatchCss: 'linear-gradient(155deg, #D8F0FD 0%, #EAF5DE 56%, #B6D8A5 100%)',
+      promptContext:
+        '現在の場所・シチュエーションは「公園（青空の下、木々の緑と穏やかな風が気持ちよいお散歩道）」です。開放的で心地よい雰囲気を会話に活かしてください。',
+    },
+    {
+      id: 'greenhouse',
+      title: 'バラの温室',
+      subtitle: '花薫るガラスの庭園',
+      icon: '🌹',
+      bgFile: './bg_greenhouse.jpg',
+      themeColor: '#FDF4F6',
+      swatchCss: 'linear-gradient(155deg, #FDF2F5 0%, #F4E1E6 54%, #C9DBBE 100%)',
+      promptContext:
+        '現在の場所・シチュエーションは「バラの温室（ガラス越しに優しい光が差し込み、色とりどりの薔薇の香りが漂う秘密の庭園）」です。華やかで優雅な雰囲気を会話に活かしてください。',
+    },
+    {
+      id: 'balcony',
+      title: '夕暮れバルコニー',
+      subtitle: '茜色の空を眺めて',
+      icon: '🌇',
+      bgFile: './bg_balcony.jpg',
+      themeColor: '#524B78',
+      swatchCss: 'linear-gradient(155deg, #524B78 0%, #BC6F7D 52%, #F3B387 100%)',
+      promptContext:
+        '現在の場所・シチュエーションは「夕暮れバルコニー（空が茜色と紫に染まり、心地よい夕風が吹き抜けるテラス）」です。少しロマンチックで穏やかな雰囲気を会話に活かしてください。',
+    },
+    {
+      id: 'rain',
+      title: '雨の日のサンルーム',
+      subtitle: '雨音を聴く穏やかな時間',
+      icon: '🌧️',
+      bgFile: './bg_rain.jpg',
+      themeColor: '#CEDBE6',
+      swatchCss: 'linear-gradient(155deg, #CADAE8 0%, #AEBFD2 54%, #7E94AE 100%)',
+      promptContext:
+        '現在の場所・シチュエーションは「雨の日のサンルーム（ガラス屋根を叩く優しい雨音を聴きながら、室内で温かく過ごす静かなひととき）」です。しっとりと落ち着いた雰囲気を会話に活かしてください。',
+    },
+    {
+      id: 'dining',
+      title: '朝のダイニング',
+      subtitle: '爽やかな朝の光と食卓',
+      icon: '☀️',
+      bgFile: './bg_dining.jpg',
+      themeColor: '#FFFDF4',
+      swatchCss: 'linear-gradient(155deg, #FFFDF2 0%, #FBEED0 56%, #E8D2AE 100%)',
+      promptContext:
+        '現在の場所・シチュエーションは「朝のダイニング（清々しい朝日が差し込み、焼きたてのパンや紅茶が並ぶ明るい食卓）」です。爽やかで優しい朝の雰囲気を会話に活かしてください。',
+    },
+  ];
+
+  const SITUATIONS = Object.fromEntries(SITUATION_LIST.map((item) => [item.id, item]));
+
+  const TAP_REACTIONS = [
+    {
+      emotion: 'shy',
+      text: 'まあ、くすぐったいですわ……お嬢様ったら、いたずら好きなんですから。',
+    },
+    {
+      emotion: 'happy',
+      text: 'ふふっ、お嬢様、何か御用かしら？ いつでも甘えてくださってよろしくてよ。',
+    },
+    {
+      emotion: 'surprised',
+      text: 'きゃっ……！ 急に触れられると、お姉様だって少し驚いてしまいますわ。',
+    },
+    {
+      emotion: 'happy',
+      text: 'お嬢様がそばにいてくださるだけで、今日という日が特別になりますのよ。',
+    },
+    {
+      emotion: 'shy',
+      text: 'もう……そんなに真っ直ぐ見つめられたら、お耳まで熱くなってしまいますわ。',
+    },
+    {
+      emotion: 'normal',
+      text: 'お疲れではありませんか、お嬢様？ よろしければ、温かい紅茶をお淹れしますわね。',
+    },
+    {
+      emotion: 'happy',
+      text: 'ふふっ、お耳が気になりますの？ お嬢様になら、そっと撫でていただいても構いませんわよ。',
+    },
+    {
+      emotion: 'surprised',
+      text: 'あら、お嬢様？ そんなに急につんつんされて、どうなさいましたの？',
+    },
+    {
+      emotion: 'shy',
+      text: 'こ、こらっ……くすぐったくて笑ってしまいますわ、お嬢様。',
+    },
+    {
+      emotion: 'happy',
+      text: 'いつでもお話し相手になりますわ。今日あった楽しいこと、ぜひ聞かせてくださいませ。',
+    },
+  ];
 
   const DEFAULT_SETTINGS = {
     apiKey: '',
@@ -72,13 +197,14 @@
   const el = {
     themeColorMeta: document.getElementById('theme-color-meta'),
     appShell: document.getElementById('app-shell'),
-    salonBgImage: document.getElementById('salon-bg-image'),
+    sceneBgImg: document.getElementById('scene-bg-img'),
 
     situationBtn: document.getElementById('situation-btn'),
     situationPillIcon: document.getElementById('situation-pill-icon'),
-    statusPill: document.getElementById('status-pill'),
+    situationPillText: document.getElementById('situation-pill-text'),
+    historyBtn: document.getElementById('history-btn'),
+    historyCount: document.getElementById('history-count'),
     voiceToggleBtn: document.getElementById('voice-toggle-btn'),
-    voiceToggleLabel: document.getElementById('voice-toggle-label'),
     settingsBtn: document.getElementById('settings-btn'),
     settingsBadgeDot: document.getElementById('settings-badge-dot'),
 
@@ -86,6 +212,8 @@
     spriteRig: document.getElementById('sprite-rig'),
     spriteStack: document.getElementById('sprite-stack'),
     spriteLayers: Array.from(document.querySelectorAll('.sprite-layer')),
+    characterTapZone: document.getElementById('character-tap-zone'),
+    tapFxLayer: document.getElementById('tap-fx-layer'),
     characterFallback: document.getElementById('character-fallback'),
 
     errorBanner: document.getElementById('error-banner'),
@@ -94,6 +222,7 @@
     errorActionBtn: document.getElementById('error-action-btn'),
     errorCloseBtn: document.getElementById('error-close-btn'),
 
+    statusPill: document.getElementById('status-pill'),
     dialogueCard: document.getElementById('dialogue-card'),
     dialogueBody: document.getElementById('dialogue-body'),
     dialogueText: document.getElementById('dialogue-text'),
@@ -101,14 +230,12 @@
     replayBtnLabel: document.getElementById('replay-btn-label'),
 
     composerForm: document.getElementById('composer-form'),
-    historyBtn: document.getElementById('history-btn'),
-    historyCount: document.getElementById('history-count'),
     messageInput: document.getElementById('message-input'),
     sendBtn: document.getElementById('send-btn'),
 
     situationModal: document.getElementById('situation-modal'),
     situationCloseBtn: document.getElementById('situation-close-btn'),
-    situationCards: Array.from(document.querySelectorAll('.situation-card')),
+    situationGrid: document.getElementById('situation-grid'),
 
     settingsModal: document.getElementById('settings-modal'),
     settingsCloseBtn: document.getElementById('settings-close-btn'),
@@ -145,6 +272,8 @@
     latestAssistantMessageId: null,
     audioCache: new Map(), // messageId -> Array<{ bytes: Uint8Array, mimeType: string } | null>
     bgProbeCache: new Map(), // bgFile -> Promise<boolean>
+    lastTapIndex: -1,
+    lastTapAt: 0,
     pendingClearConfirm: false,
     clearConfirmTimer: null,
     toastTimer: null,
@@ -154,15 +283,16 @@
   /* ==========================================================================
      Storage Helpers
      ========================================================================== */
+  function normalizeSituationId(id) {
+    if (id === 'night') return 'study'; // 旧IDからのシームレス移行
+    return typeof id === 'string' && SITUATIONS[id] ? id : DEFAULT_SETTINGS.situation;
+  }
+
   function loadSettings() {
     try {
       const raw = localStorage.getItem(STORAGE_KEYS.SETTINGS);
       if (!raw) return { ...DEFAULT_SETTINGS };
       const parsed = JSON.parse(raw);
-      const situationId =
-        typeof parsed.situation === 'string' && SITUATIONS[parsed.situation]
-          ? parsed.situation
-          : DEFAULT_SETTINGS.situation;
       return {
         apiKey: typeof parsed.apiKey === 'string' ? parsed.apiKey : '',
         voiceId:
@@ -181,7 +311,7 @@
           typeof parsed.voiceEnabled === 'boolean'
             ? parsed.voiceEnabled
             : DEFAULT_SETTINGS.voiceEnabled,
-        situation: situationId,
+        situation: normalizeSituationId(parsed.situation),
       };
     } catch {
       return { ...DEFAULT_SETTINGS };
@@ -248,7 +378,7 @@
   }
 
   /* ==========================================================================
-     Situation Background Manager (自動画像検出 + 上品CSSグラデーション)
+     10 Situations Manager (フルスクリーン背景画像自動検出 + サムネイル生成)
      ========================================================================== */
   function probeImageExists(url) {
     if (state.bgProbeCache.has(url)) {
@@ -264,8 +394,80 @@
     return promise;
   }
 
+  function renderSituationGrid() {
+    el.situationGrid.innerHTML = '';
+    const fragment = document.createDocumentFragment();
+    const activeId = getCurrentSituation().id;
+
+    SITUATION_LIST.forEach((scene) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `situation-card${scene.id === activeId ? ' is-selected' : ''}`;
+      btn.dataset.situationOption = scene.id;
+      btn.setAttribute('aria-pressed', String(scene.id === activeId));
+
+      const thumb = document.createElement('div');
+      thumb.className = 'situation-thumb';
+      thumb.style.backgroundImage = scene.swatchCss;
+
+      const icon = document.createElement('span');
+      icon.className = 'situation-thumb-icon';
+      icon.setAttribute('aria-hidden', 'true');
+      icon.textContent = scene.icon;
+      thumb.appendChild(icon);
+
+      const check = document.createElement('span');
+      check.className = 'situation-check';
+      check.setAttribute('aria-hidden', 'true');
+      check.textContent = '✓';
+      thumb.appendChild(check);
+
+      const meta = document.createElement('div');
+      meta.className = 'situation-card-meta';
+
+      const title = document.createElement('span');
+      title.className = 'situation-card-title';
+      title.textContent = scene.title;
+
+      const sub = document.createElement('span');
+      sub.className = 'situation-card-sub';
+      sub.textContent = scene.subtitle;
+
+      meta.appendChild(title);
+      meta.appendChild(sub);
+
+      btn.appendChild(thumb);
+      btn.appendChild(meta);
+
+      btn.addEventListener('click', () => {
+        handleSelectSituation(scene.id);
+      });
+
+      // 対応する背景画像があればカードサムネイルも自動で写真プレビューへ切り替え
+      probeImageExists(scene.bgFile).then((exists) => {
+        if (exists) {
+          thumb.style.backgroundImage = `url("${scene.bgFile}")`;
+          thumb.classList.add('has-photo');
+        }
+      });
+
+      fragment.appendChild(btn);
+    });
+
+    el.situationGrid.appendChild(fragment);
+  }
+
+  function syncSituationSelectionUI(activeId) {
+    const cards = el.situationGrid.querySelectorAll('.situation-card');
+    cards.forEach((card) => {
+      const isSelected = card.dataset.situationOption === activeId;
+      card.classList.toggle('is-selected', isSelected);
+      card.setAttribute('aria-pressed', String(isSelected));
+    });
+  }
+
   async function applySituationTheme(situationId, { announce = false } = {}) {
-    const scene = SITUATIONS[situationId] || SITUATIONS.salon;
+    const scene = SITUATIONS[normalizeSituationId(situationId)] || SITUATIONS.salon;
 
     document.body.dataset.situation = scene.id;
     el.appShell.dataset.situation = scene.id;
@@ -274,30 +476,86 @@
     }
 
     el.situationPillIcon.textContent = scene.icon;
-    el.situationCards.forEach((card) => {
-      const isSelected = card.dataset.situationOption === scene.id;
-      card.classList.toggle('is-selected', isSelected);
-      card.setAttribute('aria-pressed', String(isSelected));
-    });
+    el.situationPillText.textContent = scene.title;
+    syncSituationSelectionUI(scene.id);
 
-    updateVisualStatus();
-
-    // 対応する背景画像（bg_salon.jpg 等）が存在する場合は自動でフェード表示
-    el.salonBgImage.classList.remove('is-loaded');
+    // 9:16 背景画像（bg_*.jpg）が存在する場合は object-fit: cover でフェード表示
+    el.sceneBgImg.classList.remove('is-loaded');
     const exists = await probeImageExists(scene.bgFile);
     if (getCurrentSituation().id === scene.id) {
       if (exists) {
-        el.salonBgImage.style.backgroundImage = `url("${scene.bgFile}")`;
-        el.salonBgImage.classList.add('is-loaded');
+        el.sceneBgImg.src = scene.bgFile;
+        el.sceneBgImg.classList.add('is-loaded');
       } else {
-        el.salonBgImage.style.backgroundImage = '';
-        el.salonBgImage.classList.remove('is-loaded');
+        el.sceneBgImg.removeAttribute('src');
+        el.sceneBgImg.classList.remove('is-loaded');
       }
     }
 
     if (announce) {
-      showToast(`場所を「${scene.label}」に変更しました`);
+      showToast(`場所を「${scene.title}」に変更しました`);
     }
+  }
+
+  /* ==========================================================================
+     Home Screen Tap Reaction (プリセット短文＋表情チェンジ＋可愛いバウンス)
+     ========================================================================== */
+  function spawnTapSparkles(clientX, clientY) {
+    if (!el.tapFxLayer) return;
+    const rect = el.tapFxLayer.getBoundingClientRect();
+    const originX = typeof clientX === 'number' && clientX > 0 ? clientX - rect.left : rect.width * 0.5;
+    const originY = typeof clientY === 'number' && clientY > 0 ? clientY - rect.top : rect.height * 0.34;
+
+    const offsets = [
+      { sx: -34, sy: -42, char: '✦' },
+      { sx: 36, sy: -36, char: '✧' },
+      { sx: -16, sy: -62, char: '◆' },
+      { sx: 22, sy: -58, char: '✦' },
+    ];
+
+    offsets.forEach(({ sx, sy, char }, idx) => {
+      const node = document.createElement('span');
+      node.className = 'tap-sparkle';
+      node.textContent = char;
+      node.style.left = `${originX}px`;
+      node.style.top = `${originY}px`;
+      node.style.setProperty('--sx', `${sx}px`);
+      node.style.setProperty('--sy', `${sy}px`);
+      node.style.animationDelay = `${idx * 35}ms`;
+      el.tapFxLayer.appendChild(node);
+
+      setTimeout(() => {
+        node.remove();
+      }, 780);
+    });
+  }
+
+  function handleCharacterTap(event) {
+    const now = performance.now();
+    if (now - state.lastTapAt < 420) return;
+    state.lastTapAt = now;
+
+    // 可愛い跳ねアニメーション＋きらめきエフェクトは常時発動
+    spriteController.triggerTapBounce();
+    spawnTapSparkles(event?.clientX, event?.clientY);
+
+    // 返答生成中・音声再生中はセリフを上書きせず演出だけ楽しむ
+    if (state.isGeneratingText || state.isSpeaking || state.isGeneratingAudio) {
+      return;
+    }
+
+    let nextIdx = Math.floor(Math.random() * TAP_REACTIONS.length);
+    if (TAP_REACTIONS.length > 1 && nextIdx === state.lastTapIndex) {
+      nextIdx = (nextIdx + 1) % TAP_REACTIONS.length;
+    }
+    state.lastTapIndex = nextIdx;
+    const reaction = TAP_REACTIONS[nextIdx];
+
+    hideError();
+    spriteController.setEmotion(reaction.emotion, { react: false });
+    setDialogueText(reaction.text);
+    // プリセットリアクション表示中は旧返答の再生ボタンを一時非表示にして誤再生を防ぐ
+    setReplayButtonState('hidden');
   }
 
   /* ==========================================================================
@@ -329,15 +587,10 @@
     };
   }
 
-  /**
-   * 返答テキストを自然な文単位（。！？等）に分割し、
-   * 1文目のTTS生成を最速化しつつ短い相槌だけは次文にまとめて自然な発話にする
-   */
   function splitIntoSentences(text) {
     const normalized = (text || '').replace(/\r\n/g, '\n').trim();
     if (!normalized) return [];
 
-    // 句点・感嘆符・疑問符（後続の閉じ括弧含む）および改行で分割
     const rawParts = [];
     const lines = normalized.split(/\n+/).map((line) => line.trim()).filter(Boolean);
 
@@ -358,7 +611,6 @@
       return rawParts;
     }
 
-    // 「ふふっ。」など極端に短い断片（6文字以下）は次の文（末尾なら前の文）へ結合して不自然な途切れを防止
     const merged = [];
     for (let i = 0; i < rawParts.length; i += 1) {
       const part = rawParts[i];
@@ -371,7 +623,6 @@
       }
     }
 
-    // 万が一非常に多い文に割れた場合は最大6チャンクに収める
     if (merged.length > 6) {
       return [...merged.slice(0, 5), merged.slice(5).join('')];
     }
@@ -401,10 +652,6 @@
       return audioCtx;
     }
 
-    /**
-     * iPhone Safariの自動再生制限対策:
-     * ユーザー操作（送信・再生タップ）の同期実行内でAudioContextを起動＆無音バッファを再生する
-     */
     function unlock() {
       const ctx = getOrCreateContext();
       if (!ctx) return;
@@ -419,7 +666,7 @@
         source.connect(ctx.destination);
         source.start(0);
       } catch {
-        // 端末環境によっては無音再生が不要または失敗する
+        // ignore
       }
     }
 
@@ -430,7 +677,7 @@
           activeSource.stop(0);
           activeSource.disconnect();
         } catch {
-          // already stopped
+          // ignore
         }
         activeSource = null;
       }
@@ -475,9 +722,6 @@
       }
     }
 
-    /**
-     * Web Audio API再生中のリアルタイム音圧（0.0〜1.0）を取得（自然な口パク用）
-     */
     function getRealtimeVolume() {
       if (!usingWebAudio || !activeAnalyser || !analyserData) {
         return null;
@@ -491,16 +735,12 @@
       return Math.sqrt(sumSquares / analyserData.length);
     }
 
-    /**
-     * 1セグメント分の音声を再生し、再生終了（または停止・ブロック）まで待機する
-     */
     async function playSegment(bytes, mimeType, { onStart } = {}) {
       stopCurrent();
 
       const playable = ensurePlayableAudioBytes(bytes, mimeType);
       const ctx = getOrCreateContext();
 
-      // 1. Web Audio API（送信タップでアンロック済みならiOS Safariでも非同期fetch後に連続再生可能）
       if (ctx) {
         try {
           if (ctx.state === 'suspended') {
@@ -550,11 +790,9 @@
           }
         } catch {
           cleanupCurrentNodes();
-          // Web Audioでデコード・再生できない場合はHTMLAudioElementへフォールバック
         }
       }
 
-      // 2. HTMLAudioElement フォールバック
       try {
         const blob = new Blob([playable.bytes], { type: playable.mimeType });
         activeObjectUrl = URL.createObjectURL(blob);
@@ -635,7 +873,7 @@
   }
 
   /* ==========================================================================
-     Live2D-Style Sprite Controller (Preload, Zero-Flicker Crossfade & Lip-Sync)
+     Live2D-Style Sprite Controller (Preload, Crossfade, Lip-Sync & Tap Bounce)
      ========================================================================== */
   const spriteController = (() => {
     const layerMap = new Map();
@@ -643,6 +881,7 @@
     let activeEmotion = 'normal';
     let crossfadeTimer = null;
     let reactTimer = null;
+    let tapTimer = null;
     let lipSyncTimer = null;
     let lipSyncActive = false;
     let mouthOpen = false;
@@ -818,12 +1057,12 @@
           prevLayer.classList.remove('is-previous');
         }
         crossfadeTimer = null;
-      }, 390);
+      }, 370);
     }
 
     function triggerReactAnimation() {
       if (!el.spriteStack) return;
-      el.spriteStack.classList.remove('is-reacting');
+      el.spriteStack.classList.remove('is-reacting', 'is-tapped');
       if (reactTimer) clearTimeout(reactTimer);
       void el.spriteStack.offsetWidth;
       el.spriteStack.classList.add('is-reacting');
@@ -833,11 +1072,24 @@
       }, 440);
     }
 
+    function triggerTapBounce() {
+      if (!el.spriteStack) return;
+      el.spriteStack.classList.remove('is-reacting', 'is-tapped');
+      if (tapTimer) clearTimeout(tapTimer);
+      void el.spriteStack.offsetWidth;
+      el.spriteStack.classList.add('is-tapped');
+      tapTimer = setTimeout(() => {
+        el.spriteStack.classList.remove('is-tapped');
+        tapTimer = null;
+      }, 580);
+    }
+
     return {
       init,
       setEmotion,
       startSpeaking,
       stopLipSync,
+      triggerTapBounce,
     };
   })();
 
@@ -1035,12 +1287,6 @@
     };
   }
 
-  /**
-   * レスポンス速度優先の会話向け thinkingConfig
-   * - Gemini 2.5 Flash系: thinkingBudget: 0（思考オフ）
-   * - Gemini 3.5 Flash-Lite / 3.6 Flash / Helium 等: thinkingLevel: 'MINIMAL'（実質オフ・最速）
-   * - Gemini 3.8 Flash / 4系: thinkingLevel: 'LOW'（最小レベル）
-   */
   function buildThinkingConfig(modelName) {
     const lower = (modelName || '').trim().toLowerCase();
     if (!lower) return null;
@@ -1067,9 +1313,6 @@
     return null;
   }
 
-  /**
-   * テキスト返答生成（Gemini generateContent REST API）
-   */
   async function generateReplyText(conversationHistory) {
     const { apiKey, textModel } = state.settings;
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
@@ -1291,35 +1534,33 @@
   function updateVisualStatus() {
     const isThinking = state.isGeneratingText;
     const isSpeaking = state.isSpeaking;
-    const scene = getCurrentSituation();
 
     el.characterContainer.classList.toggle('is-thinking', isThinking && !isSpeaking);
     el.characterContainer.classList.toggle('is-speaking', isSpeaking);
     el.dialogueCard.classList.toggle('is-speaking', isSpeaking);
 
-    el.situationBtn.classList.remove('is-thinking', 'is-speaking');
     if (isSpeaking) {
       el.statusPill.textContent = 'お話し中…';
-      el.situationBtn.classList.add('is-speaking');
+      el.statusPill.hidden = false;
     } else if (isThinking) {
       el.statusPill.textContent = '考え中…';
-      el.situationBtn.classList.add('is-thinking');
+      el.statusPill.hidden = false;
     } else if (state.isGeneratingAudio) {
       el.statusPill.textContent = '音声準備中…';
-      el.situationBtn.classList.add('is-thinking');
+      el.statusPill.hidden = false;
     } else {
-      el.statusPill.textContent = scene.shortLabel;
+      el.statusPill.textContent = '';
+      el.statusPill.hidden = true;
     }
 
-    const isBusy = state.isGeneratingText;
-    el.sendBtn.disabled = isBusy || !el.messageInput.value.trim();
+    el.sendBtn.disabled = state.isGeneratingText || !el.messageInput.value.trim();
   }
 
   function updateVoiceToggleUI() {
     const enabled = state.settings.voiceEnabled;
-    el.voiceToggleBtn.classList.toggle('is-active', enabled);
+    el.voiceToggleBtn.classList.toggle('is-voice-on', enabled);
     el.voiceToggleBtn.setAttribute('aria-pressed', String(enabled));
-    el.voiceToggleLabel.textContent = enabled ? '音声ON' : '音声OFF';
+    el.voiceToggleBtn.title = enabled ? '音声ON（タップでOFF）' : '音声OFF（タップでON）';
   }
 
   function updateSettingsBadge() {
@@ -1339,7 +1580,6 @@
   }
 
   function setReplayButtonState(mode) {
-    // mode: 'hidden' | 'loading' | 'ready' | 'playing' | 'needs-tap' | 'generate'
     el.replayBtn.classList.remove('is-loading', 'is-playing', 'is-needs-tap');
 
     if (mode === 'hidden') {
@@ -1352,7 +1592,7 @@
 
     if (mode === 'loading') {
       el.replayBtn.classList.add('is-loading');
-      el.replayBtnLabel.textContent = '音声生成中…';
+      el.replayBtnLabel.textContent = '準備中…';
     } else if (mode === 'playing') {
       el.replayBtn.classList.add('is-playing');
       el.replayBtnLabel.textContent = '停止';
@@ -1360,7 +1600,7 @@
       el.replayBtn.classList.add('is-needs-tap');
       el.replayBtnLabel.textContent = 'タップで再生';
     } else if (mode === 'generate') {
-      el.replayBtnLabel.textContent = '音声で聴く';
+      el.replayBtnLabel.textContent = '再生';
     } else {
       el.replayBtnLabel.textContent = '再生';
     }
@@ -1447,7 +1687,6 @@
 
   /* ==========================================================================
      Sentence-Queue Pipelined TTS Synthesis & Playback
-     1文目を最速で生成＆再生開始し、再生中に2文目以降を裏で先読み生成
      ========================================================================== */
   function stopSpeechQueue() {
     state.activeSpeechSessionId += 1;
@@ -1529,7 +1768,6 @@
       for (let i = 0; i < sentences.length; i += 1) {
         if (sessionId !== state.activeSpeechSessionId) return;
 
-        // 1文目（まだ再生開始前）だけ控えめなローディング表示
         if (!startedPlayback && !cachedSegments[i]) {
           state.isGeneratingAudio = true;
           if (state.latestAssistantMessageId === messageId) {
@@ -1541,11 +1779,8 @@
         const audioData = await fetchSegment(i);
         if (sessionId !== state.activeSpeechSessionId) return;
 
-        // 次の文があれば再生と並列で先読み生成を開始（途切れのない連続再生）
         if (i + 1 < sentences.length && !cachedSegments[i + 1]) {
-          fetchSegment(i + 1).catch(() => {
-            // 再生ループ側で次の文をawaitするときに適切にエラー処理する
-          });
+          fetchSegment(i + 1).catch(() => {});
         }
 
         const result = await audioEngine.playSegment(audioData.bytes, audioData.mimeType, {
@@ -1598,7 +1833,6 @@
         }
       }
 
-      // 全文の再生が正常完了
       if (sessionId === state.activeSpeechSessionId) {
         state.isGeneratingAudio = false;
         state.isSpeaking = false;
@@ -1655,7 +1889,6 @@
     const userText = el.messageInput.value.trim();
     if (!userText || state.isGeneratingText) return;
 
-    // 送信ボタンのタップを起点に同期でAudioContextをアンロック（iPhone Safari対策）
     if (state.settings.voiceEnabled) {
       audioEngine.unlock();
     }
@@ -1673,7 +1906,6 @@
     hideError();
     stopSpeechQueue();
 
-    // スマホ送信後はキーボードを閉じて立ち絵全体＆表情変化を見やすくする
     if (window.matchMedia('(pointer: coarse)').matches) {
       el.messageInput.blur();
     }
@@ -1710,7 +1942,6 @@
       saveHistory();
       updateHistoryCountBadge();
 
-      // テキスト生成完了と同時に即座にセリフと表情チェンジを画面へ反映（音声を待たない）
       state.latestAssistantMessageId = assistantMessage.id;
       state.isGeneratingText = false;
       spriteController.setEmotion(emotion, { react: true });
@@ -1718,7 +1949,6 @@
       updateVisualStatus();
 
       if (state.settings.voiceEnabled) {
-        // バックグラウンドで文分割キューTTSを開始（1文目を最速再生）
         speakMessageQueue(assistantMessage.id, cleanText, { emotion });
       } else {
         setReplayButtonState('generate');
@@ -1744,9 +1974,10 @@
   }
 
   /* ==========================================================================
-     Situation Modal
+     Modals (Situation, Settings, History)
      ========================================================================== */
   function openSituationModal() {
+    syncSituationSelectionUI(getCurrentSituation().id);
     el.situationModal.hidden = false;
   }
 
@@ -1755,18 +1986,15 @@
   }
 
   function handleSelectSituation(situationId) {
-    if (!SITUATIONS[situationId]) return;
+    const normalized = normalizeSituationId(situationId);
     saveSettings({
       ...state.settings,
-      situation: situationId,
+      situation: normalized,
     });
     closeSituationModal();
-    applySituationTheme(situationId, { announce: true });
+    applySituationTheme(normalized, { announce: true });
   }
 
-  /* ==========================================================================
-     Settings Modal
-     ========================================================================== */
   function openSettingsModal() {
     el.settingApiKey.value = state.settings.apiKey;
     el.settingApiKey.type = 'password';
@@ -1819,9 +2047,6 @@
     showToast('モデル名とVoice IDを初期値に戻しました（「保存する」で確定）');
   }
 
-  /* ==========================================================================
-     History Modal
-     ========================================================================== */
   function renderHistoryList() {
     el.historyList.innerHTML = '';
 
@@ -1934,7 +2159,7 @@
      ========================================================================== */
   function autoResizeTextarea() {
     el.messageInput.style.height = 'auto';
-    const maxH = el.appShell.classList.contains('is-keyboard-open') ? 68 : 96;
+    const maxH = el.appShell.classList.contains('is-keyboard-open') ? 64 : 92;
     const nextHeight = Math.min(el.messageInput.scrollHeight, maxH);
     el.messageInput.style.height = `${nextHeight}px`;
     updateVisualStatus();
@@ -1981,7 +2206,6 @@
     el.messageInput.addEventListener('focus', () => {
       inputFocused = true;
       syncViewport();
-      // iOS Safariのキーボードアニメーション完了後にも再同期
       setTimeout(syncViewport, 120);
       setTimeout(syncViewport, 320);
     });
@@ -2018,16 +2242,14 @@
      Event Listeners & Initialization
      ========================================================================== */
   function bindEvents() {
+    // 立ち絵タップリアクション（ホーム画面風インタラクション）
+    el.characterTapZone.addEventListener('click', handleCharacterTap);
+
     // 場所（シチュエーション）選択モーダル
     el.situationBtn.addEventListener('click', openSituationModal);
     el.situationCloseBtn.addEventListener('click', closeSituationModal);
     el.situationModal.addEventListener('click', (event) => {
       if (event.target === el.situationModal) closeSituationModal();
-    });
-    el.situationCards.forEach((card) => {
-      card.addEventListener('click', () => {
-        handleSelectSituation(card.dataset.situationOption);
-      });
     });
 
     // キーボード展開中：メッセージ枠タップでコンパクト表示 ↔ 展開を切り替え
@@ -2134,6 +2356,7 @@
   function init() {
     setupVisualViewportSync();
     spriteController.init();
+    renderSituationGrid();
     bindEvents();
     updateVoiceToggleUI();
     updateSettingsBadge();
