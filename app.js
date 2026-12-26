@@ -173,6 +173,22 @@
     lavender: { id: 'lavender', label: 'ダスティラベンダー' },
   };
 
+  const DEFAULT_BGM_BASE = 'bgm_salon';
+  const SITUATION_BGM_BASE = {
+    salon: 'bgm_salon',
+    cafe: 'bgm_cafe',
+    study: 'bgm_night',
+    bedroom: 'bgm_night',
+    balcony: 'bgm_night',
+    rain: 'bgm_rain',
+    living: 'bgm_salon',
+    park: 'bgm_salon',
+    greenhouse: 'bgm_salon',
+    dining: 'bgm_salon',
+  };
+  const BGM_FALLBACK_EXTENSIONS = ['.mp3', '.MP3', '.m4a', '.wav', '.ogg'];
+  const BGM_DUCK_RATIO = 0.30; // TTS再生中は通常音量の30%へ自動ダッキング
+
   const DEFAULT_SETTINGS = {
     apiKey: '',
     voiceId: 'voice_zft2wce1b7en',
@@ -181,6 +197,7 @@
     voiceEnabled: true,
     situation: 'salon',
     uiTheme: 'navy',
+    bgmVolume: 25,
   };
 
   const VALID_EMOTIONS = ['normal', 'happy', 'shy', 'surprised'];
@@ -211,6 +228,7 @@
     situationPillText: document.getElementById('situation-pill-text'),
     historyBtn: document.getElementById('history-btn'),
     historyCount: document.getElementById('history-count'),
+    bgmToggleBtn: document.getElementById('bgm-toggle-btn'),
     voiceToggleBtn: document.getElementById('voice-toggle-btn'),
     settingsBtn: document.getElementById('settings-btn'),
     settingsBadgeDot: document.getElementById('settings-badge-dot'),
@@ -249,6 +267,8 @@
     settingsCancelBtn: document.getElementById('settings-cancel-btn'),
     settingsForm: document.getElementById('settings-form'),
     settingUiThemeBtns: Array.from(document.querySelectorAll('[data-theme-option]')),
+    settingBgmVolume: document.getElementById('setting-bgm-volume'),
+    settingBgmVolumeValue: document.getElementById('setting-bgm-volume-value'),
     settingApiKey: document.getElementById('setting-api-key'),
     toggleApiKeyBtn: document.getElementById('toggle-api-key-btn'),
     settingVoiceId: document.getElementById('setting-voice-id'),
@@ -272,6 +292,8 @@
     settings: loadSettings(),
     history: loadHistory(),
     pendingUiTheme: 'navy',
+    pendingBgmVolume: DEFAULT_SETTINGS.bgmVolume,
+    bgmEnabled: false,
     currentEmotion: 'normal',
     isGeneratingText: false,
     isGeneratingAudio: false,
@@ -303,6 +325,12 @@
       : DEFAULT_SETTINGS.uiTheme;
   }
 
+  function normalizeBgmVolume(val) {
+    const num = Number(val);
+    if (!Number.isFinite(num)) return DEFAULT_SETTINGS.bgmVolume;
+    return Math.max(0, Math.min(100, Math.round(num)));
+  }
+
   function applyUiTheme(themeId) {
     const normalized = normalizeUiTheme(themeId);
     document.body.dataset.uiTheme = normalized;
@@ -316,6 +344,17 @@
       btn.classList.toggle('is-selected', isSelected);
       btn.setAttribute('aria-checked', String(isSelected));
     });
+  }
+
+  function syncBgmVolumeSliderUI(volumePct) {
+    const normalized = normalizeBgmVolume(volumePct);
+    if (el.settingBgmVolume) {
+      el.settingBgmVolume.value = String(normalized);
+      el.settingBgmVolume.style.setProperty('--slider-pct', `${normalized}%`);
+    }
+    if (el.settingBgmVolumeValue) {
+      el.settingBgmVolumeValue.textContent = `${normalized}%`;
+    }
   }
 
   function loadSettings() {
@@ -343,6 +382,7 @@
             : DEFAULT_SETTINGS.voiceEnabled,
         situation: normalizeSituationId(parsed.situation),
         uiTheme: normalizeUiTheme(parsed.uiTheme),
+        bgmVolume: normalizeBgmVolume(parsed.bgmVolume),
       };
     } catch {
       return { ...DEFAULT_SETTINGS };
@@ -684,6 +724,14 @@
     }
 
     function unlock() {
+      try {
+        if (navigator.audioSession && navigator.audioSession.type !== 'playback') {
+          navigator.audioSession.type = 'playback';
+        }
+      } catch {
+        // ignore unsupported audioSession
+      }
+
       const ctx = getOrCreateContext();
       if (!ctx) return;
 
@@ -888,6 +936,7 @@
 
     return {
       unlock,
+      getOrCreateContext,
       playSegment,
       stopCurrent,
       getRealtimeVolume,
@@ -902,6 +951,297 @@
       }
     });
   }
+
+  /* ==========================================================================
+     iOS Safari Friendly BGM Engine (Web Audio Fade-In, Crossfade & Auto-Ducking)
+     ========================================================================== */
+  const bgmEngine = (() => {
+    let masterGain = null;
+    let duckGain = null;
+    let activeTrack = null; // { url, source, gainNode }
+    const fadingTracks = new Set();
+    const bufferCache = new Map(); // url -> AudioBuffer
+    const probeCache = new Map(); // baseName -> Promise<string | null>
+    let transitionSeq = 0;
+    let isPlaying = false;
+    let isDucked = false;
+    let baseVolume = normalizeBgmVolume(state.settings.bgmVolume) / 100;
+
+    function ensureGraph(ctx) {
+      if (!masterGain || !duckGain) {
+        masterGain = ctx.createGain();
+        duckGain = ctx.createGain();
+        masterGain.gain.setValueAtTime(baseVolume, ctx.currentTime);
+        duckGain.gain.setValueAtTime(isDucked ? BGM_DUCK_RATIO : 1, ctx.currentTime);
+        duckGain.connect(masterGain);
+        masterGain.connect(ctx.destination);
+      }
+      return { masterGain, duckGain };
+    }
+
+    function rampGain(gainParam, target, durationSec, ctx) {
+      const now = ctx.currentTime;
+      const safeTarget = Math.max(0, Math.min(1, target));
+      try {
+        gainParam.cancelScheduledValues(now);
+        gainParam.setValueAtTime(gainParam.value, now);
+        if (durationSec <= 0.005) {
+          gainParam.setValueAtTime(safeTarget, now);
+        } else {
+          gainParam.linearRampToValueAtTime(safeTarget, now + durationSec);
+        }
+      } catch {
+        gainParam.value = safeTarget;
+      }
+    }
+
+    async function probeTrackBase(baseName) {
+      if (probeCache.has(baseName)) {
+        return probeCache.get(baseName);
+      }
+
+      const promise = (async () => {
+        const exts =
+          baseName === DEFAULT_BGM_BASE ? BGM_FALLBACK_EXTENSIONS : ['.mp3', '.MP3'];
+        for (const ext of exts) {
+          const candidate = `./${baseName}${ext}`;
+          try {
+            const res = await fetch(candidate, { method: 'HEAD', cache: 'no-cache' });
+            if (res.ok) {
+              return candidate;
+            }
+          } catch {
+            // HEAD非対応環境やネットワークエラー時は次へ
+          }
+        }
+        return null;
+      })();
+
+      probeCache.set(baseName, promise);
+      const found = await promise;
+      if (!found) {
+        // 未配置のファイルは後でアップロードされた際にも再確認できるようキャッシュを残しすぎない
+        probeCache.delete(baseName);
+      }
+      return found;
+    }
+
+    async function resolveTrackUrlForSituation(situationId) {
+      const preferredBase = SITUATION_BGM_BASE[situationId] || DEFAULT_BGM_BASE;
+      const preferredUrl = await probeTrackBase(preferredBase);
+      if (preferredUrl) {
+        return preferredUrl;
+      }
+
+      if (preferredBase !== DEFAULT_BGM_BASE) {
+        const fallbackUrl = await probeTrackBase(DEFAULT_BGM_BASE);
+        if (fallbackUrl) {
+          return fallbackUrl;
+        }
+      }
+
+      return null;
+    }
+
+    async function loadAudioBuffer(ctx, url) {
+      if (bufferCache.has(url)) {
+        return bufferCache.get(url);
+      }
+      const res = await fetch(url);
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+      const arrayBuffer = await res.arrayBuffer();
+      const audioBuffer = await decodeAudioBufferCompat(ctx, arrayBuffer);
+      bufferCache.set(url, audioBuffer);
+      return audioBuffer;
+    }
+
+    function disposeTrackNow(track) {
+      if (!track) return;
+      if (track.stopTimer) {
+        clearTimeout(track.stopTimer);
+        track.stopTimer = null;
+      }
+      try {
+        track.source.stop(0);
+      } catch {
+        // already stopped
+      }
+      try {
+        track.source.disconnect();
+        track.gainNode.disconnect();
+      } catch {
+        // ignore
+      }
+      fadingTracks.delete(track);
+    }
+
+    function fadeOutTrack(track, durationSec, ctx) {
+      if (!track) return;
+      fadingTracks.add(track);
+      rampGain(track.gainNode.gain, 0, durationSec, ctx);
+      track.stopTimer = setTimeout(() => {
+        disposeTrackNow(track);
+      }, Math.ceil((durationSec + 0.08) * 1000));
+    }
+
+    function startTrackNode(ctx, url, audioBuffer, fadeInSec) {
+      const { duckGain: targetDuck } = ensureGraph(ctx);
+      const source = ctx.createBufferSource();
+      source.buffer = audioBuffer;
+      source.loop = true;
+
+      const gainNode = ctx.createGain();
+      const now = ctx.currentTime;
+      gainNode.gain.setValueAtTime(0, now);
+
+      source.connect(gainNode);
+      gainNode.connect(targetDuck);
+      source.start(0);
+
+      rampGain(gainNode.gain, 1, fadeInSec, ctx);
+
+      return { url, source, gainNode, stopTimer: null };
+    }
+
+    async function start(situationId) {
+      const seq = ++transitionSeq;
+      audioEngine.unlock();
+      const ctx = audioEngine.getOrCreateContext();
+      if (!ctx) {
+        return { ok: false, unsupported: true };
+      }
+
+      try {
+        if (ctx.state === 'suspended') {
+          await ctx.resume();
+        }
+      } catch {
+        // ignore
+      }
+
+      const url = await resolveTrackUrlForSituation(situationId);
+      if (seq !== transitionSeq) {
+        return { ok: false, cancelled: true };
+      }
+      if (!url) {
+        isPlaying = false;
+        return { ok: false, missing: true };
+      }
+
+      try {
+        const audioBuffer = await loadAudioBuffer(ctx, url);
+        if (seq !== transitionSeq) {
+          return { ok: false, cancelled: true };
+        }
+
+        if (activeTrack) {
+          fadeOutTrack(activeTrack, 0.35, ctx);
+          activeTrack = null;
+        }
+
+        isPlaying = true;
+        activeTrack = startTrackNode(ctx, url, audioBuffer, 1.2);
+        return { ok: true, url };
+      } catch (err) {
+        console.warn('[お姉様] BGMの読み込みに失敗しました:', err);
+        isPlaying = false;
+        return { ok: false, error: err };
+      }
+    }
+
+    async function transitionForSituation(situationId) {
+      if (!isPlaying) return;
+      const seq = ++transitionSeq;
+      const ctx = audioEngine.getOrCreateContext();
+      if (!ctx) return;
+
+      const nextUrl = await resolveTrackUrlForSituation(situationId);
+      if (seq !== transitionSeq || !isPlaying) return;
+
+      // 対象曲がない場合、または同じ曲（例：bgm_salon.mp3 継続）の場合は途切れさせずそのまま再生継続
+      if (!nextUrl || (activeTrack && activeTrack.url === nextUrl)) {
+        return;
+      }
+
+      try {
+        const audioBuffer = await loadAudioBuffer(ctx, nextUrl);
+        if (seq !== transitionSeq || !isPlaying) return;
+
+        const prevTrack = activeTrack;
+        activeTrack = startTrackNode(ctx, nextUrl, audioBuffer, 1.5);
+        if (prevTrack) {
+          fadeOutTrack(prevTrack, 1.5, ctx);
+        }
+      } catch (err) {
+        console.warn('[お姉様] シチュエーションBGMへのクロスフェードに失敗しました:', err);
+      }
+    }
+
+    function stop({ fadeSec = 0.45 } = {}) {
+      transitionSeq += 1;
+      isPlaying = false;
+      const ctx = audioEngine.getOrCreateContext();
+
+      if (activeTrack) {
+        const track = activeTrack;
+        activeTrack = null;
+        if (ctx) {
+          fadeOutTrack(track, fadeSec, ctx);
+        } else {
+          disposeTrackNow(track);
+        }
+      }
+
+      if (ctx) {
+        fadingTracks.forEach((track) => {
+          rampGain(track.gainNode.gain, 0, Math.min(fadeSec, 0.3), ctx);
+        });
+      }
+    }
+
+    function setVolumePercent(volumePct) {
+      baseVolume = normalizeBgmVolume(volumePct) / 100;
+      const ctx = audioEngine.getOrCreateContext();
+      if (ctx && masterGain) {
+        rampGain(masterGain.gain, baseVolume, 0.08, ctx);
+      }
+    }
+
+    function setDucked(ducked) {
+      const nextDucked = Boolean(ducked);
+      if (isDucked === nextDucked) return;
+      isDucked = nextDucked;
+      const ctx = audioEngine.getOrCreateContext();
+      if (ctx && duckGain) {
+        // 話し始めは素早く0.30秒で30%へ下げ、話し終わりは0.65秒かけてふわっと元へ戻す
+        rampGain(
+          duckGain.gain,
+          nextDucked ? BGM_DUCK_RATIO : 1,
+          nextDucked ? 0.3 : 0.65,
+          ctx
+        );
+      }
+    }
+
+    function resumeIfNeeded() {
+      if (!isPlaying) return;
+      const ctx = audioEngine.getOrCreateContext();
+      if (ctx && ctx.state === 'suspended') {
+        ctx.resume().catch(() => {});
+      }
+    }
+
+    return {
+      start,
+      stop,
+      transitionForSituation,
+      setVolumePercent,
+      setDucked,
+      resumeIfNeeded,
+    };
+  })();
 
   /* ==========================================================================
      Live2D-Style Sprite Controller (Preload, Crossfade, Lip-Sync & Tap Bounce)
@@ -1585,6 +1925,9 @@
     }
 
     el.sendBtn.disabled = state.isGeneratingText || !el.messageInput.value.trim();
+
+    // お姉様がお話し中の間だけBGMを30%へ自動ダッキングし、話し終わったら元へ戻す
+    bgmEngine.setDucked(isSpeaking);
   }
 
   function updateVoiceToggleUI() {
@@ -1592,6 +1935,14 @@
     el.voiceToggleBtn.classList.toggle('is-voice-on', enabled);
     el.voiceToggleBtn.setAttribute('aria-pressed', String(enabled));
     el.voiceToggleBtn.title = enabled ? '音声ON（タップでOFF）' : '音声OFF（タップでON）';
+  }
+
+  function updateBgmToggleUI() {
+    if (!el.bgmToggleBtn) return;
+    const enabled = state.bgmEnabled;
+    el.bgmToggleBtn.classList.toggle('is-bgm-on', enabled);
+    el.bgmToggleBtn.setAttribute('aria-pressed', String(enabled));
+    el.bgmToggleBtn.title = enabled ? 'BGM ON（タップでOFF）' : 'BGM OFF（タップでON）';
   }
 
   function updateSettingsBadge() {
@@ -2024,11 +2375,16 @@
     });
     closeSituationModal();
     applySituationTheme(normalized, { announce: true });
+    if (state.bgmEnabled) {
+      bgmEngine.transitionForSituation(normalized);
+    }
   }
 
   function openSettingsModal() {
     state.pendingUiTheme = normalizeUiTheme(state.settings.uiTheme);
     syncUiThemeSelector(state.pendingUiTheme);
+    state.pendingBgmVolume = normalizeBgmVolume(state.settings.bgmVolume);
+    syncBgmVolumeSliderUI(state.pendingBgmVolume);
     el.settingApiKey.value = state.settings.apiKey;
     el.settingApiKey.type = 'password';
     el.toggleApiKeyBtn.textContent = '表示';
@@ -2046,8 +2402,9 @@
 
   function closeSettingsModal() {
     el.settingsModal.hidden = true;
-    // 保存せず閉じた場合はプレビュー中のUIテーマを保存済みの値に戻す
+    // 保存せず閉じた場合はプレビュー中のUIテーマ・BGM音量を保存済みの値に戻す
     applyUiTheme(state.settings.uiTheme);
+    bgmEngine.setVolumePercent(state.settings.bgmVolume);
   }
 
   function handleSettingsSubmit(event) {
@@ -2058,6 +2415,7 @@
     const textModel = el.settingTextModel.value.trim() || DEFAULT_SETTINGS.textModel;
     const ttsModel = el.settingTtsModel.value.trim() || DEFAULT_SETTINGS.ttsModel;
     const uiTheme = normalizeUiTheme(state.pendingUiTheme);
+    const bgmVolume = normalizeBgmVolume(state.pendingBgmVolume);
 
     saveSettings({
       ...state.settings,
@@ -2066,9 +2424,11 @@
       textModel,
       ttsModel,
       uiTheme,
+      bgmVolume,
     });
 
     applyUiTheme(uiTheme);
+    bgmEngine.setVolumePercent(bgmVolume);
     updateSettingsBadge();
     if (!state.history.length) {
       refreshLatestDialogueFromHistory();
@@ -2082,10 +2442,13 @@
     state.pendingUiTheme = DEFAULT_SETTINGS.uiTheme;
     syncUiThemeSelector(state.pendingUiTheme);
     applyUiTheme(state.pendingUiTheme);
+    state.pendingBgmVolume = DEFAULT_SETTINGS.bgmVolume;
+    syncBgmVolumeSliderUI(state.pendingBgmVolume);
+    bgmEngine.setVolumePercent(state.pendingBgmVolume);
     el.settingVoiceId.value = DEFAULT_SETTINGS.voiceId;
     el.settingTextModel.value = DEFAULT_SETTINGS.textModel;
     el.settingTtsModel.value = DEFAULT_SETTINGS.ttsModel;
-    showToast('テーマ・モデル名・Voice IDを初期値に戻しました（「保存する」で確定）');
+    showToast('テーマ・BGM音量・モデル名・Voice IDを初期値に戻しました（「保存する」で確定）');
   }
 
   function renderHistoryList() {
@@ -2294,6 +2657,35 @@
       if (event.target === el.situationModal) closeSituationModal();
     });
 
+    // BGM ON/OFF切り替え（タップを起点にAudioContextをアンロックしフェードイン再生）
+    if (el.bgmToggleBtn) {
+      el.bgmToggleBtn.addEventListener('click', async () => {
+        if (!state.bgmEnabled) {
+          audioEngine.unlock();
+          state.bgmEnabled = true;
+          updateBgmToggleUI();
+          const result = await bgmEngine.start(state.settings.situation);
+          if (!state.bgmEnabled || result.cancelled) return;
+          if (!result.ok) {
+            state.bgmEnabled = false;
+            updateBgmToggleUI();
+            if (result.missing) {
+              showToast('BGMファイル（bgm_salon.mp3）が見つかりませんでした');
+            } else {
+              showToast('BGMの再生を開始できませんでした');
+            }
+            return;
+          }
+          showToast('BGMをONにしました ♪');
+        } else {
+          state.bgmEnabled = false;
+          updateBgmToggleUI();
+          bgmEngine.stop();
+          showToast('BGMをOFFにしました');
+        }
+      });
+    }
+
     // 音声ON/OFF切り替え
     el.voiceToggleBtn.addEventListener('click', () => {
       const nextEnabled = !state.settings.voiceEnabled;
@@ -2369,6 +2761,14 @@
         applyUiTheme(chosen);
       });
     });
+    if (el.settingBgmVolume) {
+      el.settingBgmVolume.addEventListener('input', () => {
+        const vol = normalizeBgmVolume(el.settingBgmVolume.value);
+        state.pendingBgmVolume = vol;
+        syncBgmVolumeSliderUI(vol);
+        bgmEngine.setVolumePercent(vol);
+      });
+    }
     el.toggleApiKeyBtn.addEventListener('click', () => {
       const isPassword = el.settingApiKey.type === 'password';
       el.settingApiKey.type = isPassword ? 'text' : 'password';
@@ -2386,6 +2786,13 @@
       if (event.target === el.historyModal) closeHistoryModal();
     });
 
+    // バックグラウンドから戻った際にBGM用AudioContextを復帰
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') {
+        bgmEngine.resumeIfNeeded();
+      }
+    });
+
     // Escapeキーでモーダルを閉じる
     document.addEventListener('keydown', (event) => {
       if (event.key === 'Escape') {
@@ -2401,6 +2808,8 @@
     spriteController.init();
     renderSituationGrid();
     bindEvents();
+    bgmEngine.setVolumePercent(state.settings.bgmVolume);
+    updateBgmToggleUI();
     updateVoiceToggleUI();
     updateSettingsBadge();
     updateHistoryCountBadge();
